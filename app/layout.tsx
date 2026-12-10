@@ -7,10 +7,35 @@ import { THEME_INIT_SCRIPT } from '@/lib/storage'
 const geistSans = Geist({ subsets: ['latin', 'latin-ext'], variable: '--font-geist-sans' })
 const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono' })
 
+const SITE_URL = 'https://servicebridge-zeta.vercel.app'
+const SITE_TITLE = 'ServiceBridge \u2014 Open Agentic Web Service Broker'
+const SITE_DESCRIPTION =
+  'Turns public small-business websites into verifiable service quotes with provenance, robots.txt checks and a human-confirmed inquiry.'
+
 export const metadata: Metadata = {
-  title: 'ServiceBridge — Open Agentic Web Service Broker',
-  description:
-    'Turns public small-business websites into verifiable service quotes with provenance, robots.txt checks and a human-confirmed inquiry.',
+  metadataBase: new URL(SITE_URL),
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  applicationName: 'ServiceBridge',
+  icons: {
+    icon: [{ url: '/icon.svg', type: 'image/svg+xml' }],
+  },
+  alternates: {
+    canonical: '/',
+  },
+  openGraph: {
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    url: SITE_URL,
+    siteName: 'ServiceBridge',
+    type: 'website',
+    locale: 'en_US',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
 }
 
 export const viewport: Viewport = {
