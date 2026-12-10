@@ -209,3 +209,39 @@ test('extracts US dollar prefix pricing and per-room units deterministically', a
   await expect(rows.nth(0)).toContainText('150')
   await expect(page.getByText('(719) 555-0199')).toBeVisible()
 })
+
+test('auto-routes EU Otari keys and extracts token from pasted shell snippet', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'EN', exact: true }).click()
+  await page.getByRole('button', { name: /AI model settings/i }).click()
+
+  const dialog = page.getByRole('dialog')
+  const endpointInput = dialog.getByLabel(/Endpoint/i)
+  const keyInput = dialog.getByLabel(/API key/i)
+  await expect(endpointInput).toHaveValue('https://api.otari.ai/api/v1')
+
+  await keyInput.fill('export OTARI_API_KEY=otk_v1_eu_demo123456 curl https://eu.api.otari.ai/api/v1/chat/completions')
+  await expect(keyInput).toHaveValue('otk_v1_eu_demo123456')
+  await expect(endpointInput).toHaveValue('https://eu.api.otari.ai/api/v1')
+
+  await keyInput.fill('Bearer otk_v1_us_demo987654')
+  await expect(keyInput).toHaveValue('otk_v1_us_demo987654')
+  await expect(endpointInput).toHaveValue('https://api.otari.ai/api/v1')
+
+  await keyInput.fill('export OTARI_API_KEY=otk_v1_eu_demo123456curl https://eu.api.otari.ai/api/v1/chat/completions')
+  await expect(keyInput).toHaveValue('otk_v1_eu_demo123456')
+  await expect(endpointInput).toHaveValue('https://eu.api.otari.ai/api/v1')
+
+  await dialog.getByRole('button', { name: /Save/i }).click()
+  await expect(dialog).toBeHidden()
+
+  const stored = await page.evaluate(() => JSON.parse(window.localStorage.getItem('servicebridge.ai-settings.v1') || '{}'))
+  expect(stored.apiKey).toBe('otk_v1_eu_demo123456')
+  expect(stored.baseUrl).toBe('https://eu.api.otari.ai/api/v1')
+
+  await page.getByRole('button', { name: /AI model settings/i }).click()
+  await page.getByRole('dialog').getByRole('button', { name: /Clear/i }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  const cleared = await page.evaluate(() => JSON.parse(window.localStorage.getItem('servicebridge.ai-settings.v1') || '{}'))
+  expect(cleared.apiKey).toBe('')
+})

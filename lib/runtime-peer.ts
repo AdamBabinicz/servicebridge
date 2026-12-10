@@ -1,4 +1,4 @@
-import { isByokConfigured, type AiSettings } from '@/lib/ai-settings'
+import { isByokConfigured, normalizeAiSettings, type AiSettings } from '@/lib/ai-settings'
 
 export type PartnerDescriptor = {
   networkUrl: string
@@ -77,13 +77,14 @@ export async function localizeWithRuntimePartner({
   const originUrl = window.location.origin
   const runtimeUrl = originUrl + '/runtime/index.js'
   const mod = (await import(/* webpackIgnore: true */ runtimeUrl)) as RuntimeModule
-  const byok = isByokConfigured(settings)
+  const normalized = normalizeAiSettings(settings)
+  const byok = isByokConfigured(normalized)
   const engine = new mod.Engine({
     originUrl,
     sandboxWorkerUrl: originUrl + '/runtime/sandbox-worker.js',
-    byokKey: byok ? settings.apiKey.trim() : '',
-    routerOverride: byok ? settings.baseUrl.trim() : '',
-    modelOverride: byok ? settings.model.trim() : '',
+    byokKey: byok ? normalized.apiKey : '',
+    routerOverride: byok ? normalized.baseUrl : '',
+    modelOverride: byok ? normalized.model : '',
   })
   engine.onConsent = async () => 'allow'
   await engine.loadTop()

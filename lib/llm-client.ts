@@ -1,4 +1,4 @@
-import type { AiSettings } from '@/lib/ai-settings'
+import { normalizeAiSettings, type AiSettings } from '@/lib/ai-settings'
 
 export type ChatMessage = { role: 'system' | 'user'; content: string }
 
@@ -40,7 +40,8 @@ export async function callForcedTool({
   tool: ToolSpec
   signal?: AbortSignal
 }): Promise<unknown> {
-  const endpoint = `${settings.baseUrl.trim().replace(/\/+$/, '')}/chat/completions`
+  const normalized = normalizeAiSettings(settings)
+  const endpoint = `${normalized.baseUrl}/chat/completions`
   const combined = signal
     ? AbortSignal.any([signal, AbortSignal.timeout(LLM_TIMEOUT_MS)])
     : AbortSignal.timeout(LLM_TIMEOUT_MS)
@@ -51,10 +52,10 @@ export async function callForcedTool({
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        authorization: `Bearer ${settings.apiKey.trim()}`,
+        authorization: `Bearer ${normalized.apiKey}`,
       },
       body: JSON.stringify({
-        model: settings.model.trim(),
+        model: normalized.model,
         temperature: 0,
         messages,
         tools: [tool],

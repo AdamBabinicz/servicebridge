@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { isValidBaseUrl, PROVIDER_PRESETS, type AiSettings, type ProviderId } from '@/lib/ai-settings'
+import { isValidBaseUrl, normalizeAiSettings, normalizeApiKey, normalizeOtariEndpoint, PROVIDER_PRESETS, type AiSettings, type ProviderId } from '@/lib/ai-settings'
 import { useLocale } from '@/src/i18n/locale-provider'
 
 type AiSettingsDialogProps = {
@@ -59,7 +59,7 @@ function SettingsForm({ settings, onSave, onDone }: SettingsFormProps) {
   function selectProvider(next: ProviderId) {
     setProvider(next)
     if (next !== 'custom') {
-      setBaseUrl(PROVIDER_PRESETS[next].baseUrl)
+      setBaseUrl(normalizeOtariEndpoint(PROVIDER_PRESETS[next].baseUrl, apiKey))
       setModel(PROVIDER_PRESETS[next].model)
     }
   }
@@ -74,14 +74,21 @@ function SettingsForm({ settings, onSave, onDone }: SettingsFormProps) {
     }
   }
 
+  function handleApiKeyChange(raw: string) {
+    const cleanKey = normalizeApiKey(raw)
+    setApiKey(cleanKey)
+    setBaseUrl((current) => normalizeOtariEndpoint(current, cleanKey))
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (baseUrl.trim() && !isValidBaseUrl(baseUrl)) {
+    const normalized = normalizeAiSettings({ provider, baseUrl, model, apiKey })
+    if (normalized.baseUrl && !isValidBaseUrl(normalized.baseUrl)) {
       setHasEndpointError(true)
       return
     }
     setHasEndpointError(false)
-    await persist({ provider, baseUrl: baseUrl.trim(), model: model.trim(), apiKey: apiKey.trim() })
+    await persist(normalized)
   }
 
   return (
@@ -133,7 +140,7 @@ function SettingsForm({ settings, onSave, onDone }: SettingsFormProps) {
           autoComplete="off"
           spellCheck={false}
           value={apiKey}
-          onChange={(event) => setApiKey(event.target.value)}
+          onChange={(event) => handleApiKeyChange(event.target.value)}
         />
       </div>
 
@@ -150,7 +157,7 @@ function SettingsForm({ settings, onSave, onDone }: SettingsFormProps) {
           disabled={isSaving || apiKey.length === 0}
           onClick={() => {
             setApiKey('')
-            void persist({ provider, baseUrl: baseUrl.trim(), model: model.trim(), apiKey: '' })
+            void persist(normalizeAiSettings({ provider, baseUrl, model, apiKey: '' }))
           }}
         >
           {t('settings.clear')}
