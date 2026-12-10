@@ -58,6 +58,11 @@ export type PartnerLocalizationOutcome =
   | { ok: true; text: string; brand: string }
   | { ok: false; kind: 'needsKey' | 'error'; reason: string; brand?: string }
 
+export function buildLocalizationPrompt(summary: string, targetLanguage: 'en' | 'pl'): string {
+  const targetName = targetLanguage === 'pl' ? 'Polish' : 'English'
+  return 'Translate and localize this service quote brief into natural ' + targetName + '. Keep all prices, units, and offer names exact. Do not add contact info:\n\n' + summary
+}
+
 export async function localizeWithRuntimePartner({
   partnerUrl,
   summary,
@@ -89,8 +94,7 @@ export async function localizeWithRuntimePartner({
     return { ok: false, kind: 'needsKey', reason: 'API key required for live partner inference.', brand }
   }
 
-  const targetName = targetLanguage === 'pl' ? 'Polish' : 'English'
-  const prompt = 'Translate and localize this service quote brief into natural ' + targetName + '. Keep all prices, units, and offer names exact. Do not add contact info:\n\n' + summary
+  const prompt = buildLocalizationPrompt(summary, targetLanguage)
   const result = await session.invoke({ user_message: { text: prompt }, sly_data: {} })
 
   if (typeof result === 'string') {

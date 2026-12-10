@@ -42,6 +42,13 @@ Universal, consent-first Open Agentic Web service broker (MVP Profile 0.3). Turn
 - Data Sent: Only the brief summary text and target language (en or pl). Personal contact details and private customer notes are never included.
 - Execution & Cost: The partner network runs locally in the visitor browser using the visitor active router/key and step limit, with no shared private page state; actual token usage includes full agent reasoning and exceeds the request-only preview estimate.
 
+## Live Deployment & Verification
+
+- Live HTTPS app: https://servicebridge-zeta.vercel.app
+- Open Agentic Web directory PR: https://github.com/cognizant-ai-labs/agentic-web/pull/182
+- Typecheck, lint, build & E2E tests: pnpm exec tsc --noEmit && pnpm lint && pnpm build && pnpm test:e2e
+- Test directly against production: BASE_URL=https://servicebridge-zeta.vercel.app pnpm test:e2e
+
 ## License
 
 MIT

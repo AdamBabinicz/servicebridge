@@ -1,0 +1,191 @@
+import { expect, test } from '@playwright/test'
+
+const BASE_ORIGIN_FILES = [
+  '/agent-manifest.json',
+  '/service_broker.network.json',
+  '/links.json',
+  '/agent-mcp.json',
+  '/.well-known/nsdeploy.json',
+  '/.well-known/nsdeploy-agent.json',
+  '/site-actions.js',
+  '/bridge/action-bridge.html',
+  '/bridge/agent-manifest.json',
+  '/bridge/bridge-actions.js',
+  '/runtime/index.js',
+  '/runtime/sandbox-worker.js',
+]
+
+test('publishes compliant Open Agentic Web files, CORS headers, and browser runtime', async ({ page, request }) => {
+  for (const path of BASE_ORIGIN_FILES) {
+    const res = await request.get(path)
+    expect(res.status(), path).toBe(200)
+    expect(res.headers()['access-control-allow-origin'], path).toBe('*')
+  }
+
+  const manifestRes = await request.get('/agent-manifest.json')
+  const manifest = await manifestRes.json()
+  expect(manifest.deployment.mode).toBe('static')
+  expect(manifest.llm_router.base_url).toBe('https://api.otari.ai/api/v1')
+  expect(manifest.peer_policy.mode).toBe('closed')
+  expect(manifest.allowed_peers).toContain('https://lingo-bridge-271272218381.us-central1.run.app')
+
+  const errors: string[] = []
+  page.on('pageerror', (err) => errors.push(err.message))
+  await page.goto('/bridge/action-bridge.html')
+  expect(errors).toEqual([])
+
+  await page.goto('/')
+  const runtimeLoaded = await page.evaluate(async () => {
+    const runtimeUrl = window.location.origin + '/runtime/index.js'
+    const mod = await import(/* webpackIgnore: true */ runtimeUrl)
+    const engine = new mod.Engine({
+      originUrl: window.location.origin,
+      sandboxWorkerUrl: window.location.origin + '/runtime/sandbox-worker.js',
+    })
+    await engine.loadTop()
+    return typeof mod.Engine === 'function'
+  })
+  expect(runtimeLoaded).toBe(true)
+})
+
+test('enforces SSRF protection and request validation on /api/fetch-site', async ({ request }) => {
+  const blockedUrls = [
+    'http://127.0.0.1:3000/',
+    'http://169.254.169.254/latest/meta-data/',
+    'http://localhost:8080/',
+    'ftp://example.com/prices.html',
+  ]
+  for (const url of blockedUrls) {
+    const res = await request.post('/api/fetch-site', { data: { url } })
+    expect(res.status(), url).toBe(422)
+    const body = await res.json()
+    expect(body.ok).toBe(false)
+    expect(body.code).toBe('unsafe_target')
+  }
+
+  const invalidRes = await request.post('/api/fetch-site', { data: {} })
+  expect(invalidRes.status()).toBe(400)
+  const invalidBody = await invalidRes.json()
+  expect(invalidBody.code).toBe('invalid_body')
+})
+
+test('compares pasted offers deterministically in zero-key mode with provenance', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'EN', exact: true }).click()
+
+  await page.getByText('Paste raw text or HTML instead').click()
+  await page.getByLabel('Label').fill('Cheap Bike Shop')
+  await page.getByLabel('Text or HTML').fill(
+    '<!doctype html><html><head><title>Cheap Bike Shop</title></head><body><ul><li>Basic tune-up: 100 PLN per item</li><li>Wheel truing: 20 PLN per item</li></ul></body></html>',
+  )
+  await page.getByRole('button', { name: 'Add pasted content' }).click()
+
+  await page.getByLabel('Label').fill('Premium Bike Shop')
+  await page.getByLabel('Text or HTML').fill(
+    '<!doctype html><html><head><title>Premium Bike Shop</title></head><body><ul><li>Basic tune-up: 200 PLN per item</li><li>Wheel truing: 50 PLN per item</li></ul></body></html>',
+  )
+  await page.getByRole('button', { name: 'Add pasted content' }).click()
+
+  await page.getByRole('textbox', { name: 'Request' }).fill('Basic tune-up')
+  await page.getByLabel('Primary quantity').fill('2')
+  await page.getByLabel('Second quantity').fill('0')
+  await page.getByRole('button', { name: 'Analyze & Quote (Zero-Key)' }).click()
+
+  const rows = page.locator('table tbody tr')
+  await expect(rows).toHaveCount(2)
+  await expect(rows.nth(0)).toContainText('Cheap Bike Shop')
+  await expect(rows.nth(0)).toContainText('200')
+  await expect(rows.nth(1)).toContainText('Premium Bike Shop')
+  await expect(rows.nth(1)).toContainText('400')
+
+  await page.getByText('Provenance & Grounding').first().click()
+  await expect(page.getByText('Basic tune-up: 100 PLN per item').first()).toBeVisible()
+})
+
+test('keeps private notes browser-only and enforces ConsentCard before calling Lingo Bridge', async ({ page }) => {
+  const secretCanary = 'SECRET_CANARY_GATE_9988'
+  const leakedRequests: string[] = []
+  const lingoNetworkHits: string[] = []
+
+  page.on('request', (req) => {
+    const url = req.url()
+    const body = req.postData() || '' 
+    if (url.includes(secretCanary) || body.includes(secretCanary)) {
+      leakedRequests.push(url)
+    }
+    if (url.includes('lingo-bridge-271272218381.us-central1.run.app')) {
+      lingoNetworkHits.push(url)
+    }
+  })
+
+  await page.goto('/')
+  await page.getByRole('button', { name: 'EN', exact: true }).click()
+  await page.getByLabel('Private customer notes (stays in browser only)').fill(secretCanary)
+  await page.getByLabel('Load example').selectOption('bicycle-price-list')
+  await page.getByRole('textbox', { name: 'Request' }).fill('Basic tune-up')
+  await page.getByLabel('Primary quantity').fill('2')
+  await page.getByRole('button', { name: 'Analyze & Quote (Zero-Key)' }).click()
+  await expect(page.getByText('Analysed', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Run Multi-Agent Network (Browser)' }).click()
+
+  await page.getByRole('tab', { name: 'Agent Network Trace' }).click()
+  await expect(page.getByText('Website Reader Agent').first()).toBeVisible()
+  await expect(page.getByText('Quote Calculator').first()).toBeVisible()
+  await expect(page.getByText('Service Coordinator').first()).toBeVisible()
+
+  await page.getByRole('button', { name: 'Request localization for the brief' }).click()
+  const consentCard = page.getByRole('group', { name: /Consent request/i })
+  await expect(consentCard).toBeVisible()
+  await expect(consentCard).toContainText('https://lingo-bridge-271272218381.us-central1.run.app')
+  const previewText = await consentCard.locator('pre').innerText()
+  expect(previewText.length).toBeLessThanOrEqual(140)
+  expect(previewText).not.toContain(secretCanary)
+
+  await consentCard.getByRole('button', { name: 'Decline' }).click()
+  await expect(page.getByText('Consent declined; nothing was sent.')).toBeVisible()
+  expect(lingoNetworkHits).toEqual([])
+
+  await page.getByRole('button', { name: 'Request localization for the brief' }).click()
+  await page.getByRole('button', { name: 'Allow once' }).click()
+  await expect(
+    page.getByText(/Verified Lingo Bridge Assistant live via action bridge|Received localized brief/),
+  ).toBeVisible({ timeout: 20000 })
+
+  await page.getByRole('tab', { name: 'Live Quotes & Comparison' }).click()
+  await page.getByRole('button', { name: 'Prepare Inquiry' }).click()
+  const draftField = page.getByLabel('Draft message (editable)')
+  await expect(draftField).toBeVisible()
+  await expect(draftField).not.toHaveValue(new RegExp(secretCanary))
+
+  await page.getByLabel('Include my private context in the draft').check()
+  await expect(draftField).toHaveValue(new RegExp(secretCanary))
+  expect(leakedRequests).toEqual([])
+})
+
+test('loads all 8 Open Agentic Web files and switches theme and locale', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'EN', exact: true }).click()
+  await page.getByRole('tab', { name: 'Open Agentic Web Files' }).click()
+
+  const expectedTitles = [
+    'agent-manifest.json',
+    'service_broker.network.json',
+    'service_broker.hocon',
+    'links.json',
+    'agent-mcp.json',
+    '.well-known/nsdeploy.json',
+    'site-actions.js',
+    'bridge/bridge-actions.js',
+  ]
+  for (const title of expectedTitles) {
+    await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
+  }
+  await expect(page.getByText('"service_broker_front"').first()).toBeVisible()
+  await expect(page.locator('[role="tabpanel"] [role="alert"]')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Dark', exact: true }).click()
+  expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(true)
+
+  await page.getByRole('button', { name: 'PL', exact: true }).click()
+  await expect(page.getByText('Otwarty broker usług dla sieci agentów')).toBeVisible()
+})

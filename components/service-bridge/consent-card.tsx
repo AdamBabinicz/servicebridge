@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/src/i18n/locale-provider'
+import { buildLocalizationPrompt } from '@/lib/runtime-peer'
 
 const REQUEST_PREVIEW_CHARS = 140
 
@@ -15,7 +16,7 @@ type ConsentCardProps = {
 
 export function ConsentCard({ peer, summary, targetLanguage, onAllow, onDecline }: ConsentCardProps) {
   const { t } = useLocale()
-  const outgoing = JSON.stringify({ task: 'localize', target_language: targetLanguage, text: summary })
+  const outgoing = buildLocalizationPrompt(summary, targetLanguage)
   const preview = outgoing.slice(0, REQUEST_PREVIEW_CHARS)
 
   return (
