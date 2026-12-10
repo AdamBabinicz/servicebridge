@@ -189,3 +189,23 @@ test('loads all 8 Open Agentic Web files and switches theme and locale', async (
   await page.getByRole('button', { name: 'PL', exact: true }).click()
   await expect(page.getByText('Otwarty broker usług dla sieci agentów')).toBeVisible()
 })
+
+test('extracts US dollar prefix pricing and per-room units deterministically', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'EN', exact: true }).click()
+  await page.getByText('Paste raw text or HTML instead').click()
+  await page.getByLabel('Label').fill('Mile High Carpet Care')
+  await page.getByLabel('Text or HTML').fill(
+    '<!doctype html><html><head><title>Mile High Carpet Care</title></head><body><p>Call (719) 555-0199</p><ul><li>Steam carpet cleaning: $50 per room</li><li>Staircase cleaning: $35 per stair</li></ul></body></html>',
+  )
+  await page.getByRole('button', { name: 'Add pasted content' }).click()
+  await page.getByRole('textbox', { name: 'Request' }).fill('Steam carpet cleaning')
+  await page.getByLabel('Primary quantity').fill('3')
+  await page.getByLabel('Second quantity').fill('0')
+  await page.getByRole('button', { name: 'Analyze & Quote (Zero-Key)' }).click()
+  const rows = page.locator('table tbody tr')
+  await expect(rows).toHaveCount(1)
+  await expect(rows.nth(0)).toContainText('Mile High Carpet Care')
+  await expect(rows.nth(0)).toContainText('150')
+  await expect(page.getByText('(719) 555-0199')).toBeVisible()
+})
