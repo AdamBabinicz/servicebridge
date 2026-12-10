@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   description: SITE_DESCRIPTION,
   applicationName: 'ServiceBridge',
   icons: {
-    icon: [{ url: '/icon.svg', type: 'image/svg+xml' }],
+    icon: [{ url: '/icon.svg', type: 'image/svg+xml' }, { url: '/icon', type: 'image/png', sizes: '192x192' }],
   },
   alternates: {
     canonical: '/',
