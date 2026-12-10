@@ -1,0 +1,112 @@
+'use client'
+
+import { useState } from 'react'
+import { InquiryDialog } from '@/components/service-bridge/inquiry-dialog'
+import { QuoteCard } from '@/components/service-bridge/quote-card'
+import type { Workbench } from '@/hooks/use-workbench'
+import type { SiteInput } from '@/lib/agent-network'
+import { formatMoney, requestLineLabel, type QuoteParams, type SiteQuote } from '@/lib/quote'
+import { useLocale } from '@/src/i18n/locale-provider'
+
+const NO_VALUE = '—'
+
+export function QuotesTab({ workbench }: { workbench: Workbench }) {
+  const { t } = useLocale()
+  const [inquirySiteKey, setInquirySiteKey] = useState<string | null>(null)
+
+  if (workbench.sites.length === 0) {
+    return <p className="text-sm text-muted-foreground">{t('quotes.empty')}</p>
+  }
+
+  const quoteBySite = new Map(workbench.quotes.map((quote) => [quote.siteKey, quote]))
+  const ranked = [...workbench.sites].sort(
+    (a, b) => primaryTotal(quoteBySite.get(a.siteKey)) - primaryTotal(quoteBySite.get(b.siteKey)),
+  )
+  const inquirySite = ranked.find((site) => site.siteKey === inquirySiteKey) ?? null
+  const inquiryQuote = inquirySite ? quoteBySite.get(inquirySite.siteKey) : undefined
+
+  return (
+    <div className="flex flex-col gap-5">
+      {workbench.lineIds.length === 0 ? (
+        <p role="status" className="rounded-md bg-accent p-3 text-sm text-accent-foreground">
+          {t('errors.needQuantity')}
+        </p>
+      ) : null}
+      <ComparisonTable sites={ranked} quoteBySite={quoteBySite} params={workbench.params} />
+      {ranked.map((site) => (
+        <QuoteCard
+          key={site.siteKey}
+          extract={site.extract}
+          quote={quoteBySite.get(site.siteKey)}
+          params={workbench.params}
+          siteMatches={workbench.matches[site.siteKey] ?? {}}
+          onMatchChange={(lineId, patch) => workbench.updateMatch(site.siteKey, lineId, patch)}
+          onPrepareInquiry={() => setInquirySiteKey(site.siteKey)}
+        />
+      ))}
+      {inquirySite && inquiryQuote ? (
+        <InquiryDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setInquirySiteKey(null)
+          }}
+          site={inquirySite}
+          quote={inquiryQuote}
+          language={workbench.language}
+          privateNote={workbench.privateNote}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+function ComparisonTable({
+  sites,
+  quoteBySite,
+  params,
+}: {
+  sites: SiteInput[]
+  quoteBySite: Map<string, SiteQuote>
+  params: QuoteParams
+}) {
+  const { t, locale } = useLocale()
+  return (
+    <div className="overflow-x-auto rounded-lg border">
+      <table className="w-full min-w-[32rem] text-left text-sm">
+        <caption className="border-b px-3 py-2 text-left font-medium">{t('quotes.tableCaption')}</caption>
+        <thead className="bg-muted text-muted-foreground">
+          <tr>
+            <th scope="col" className="px-3 py-2 font-medium">{t('quotes.colBusiness')}</th>
+            <th scope="col" className="px-3 py-2 font-medium">{t('quotes.colTotal')}</th>
+            <th scope="col" className="px-3 py-2 font-medium">{t('quotes.colLines')}</th>
+            <th scope="col" className="px-3 py-2 font-medium">{t('quotes.colMissing')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {sites.map((site) => {
+            const quote = quoteBySite.get(site.siteKey)
+            const totals = Object.entries(quote?.totals ?? {}).map(([currency, amount]) =>
+              formatMoney(amount, currency, locale),
+            )
+            const missing = quote?.missing
+              .map((lineId) => requestLineLabel(lineId, params[lineId], t))
+              .join(', ')
+            return (
+              <tr key={site.siteKey} className="border-t">
+                <td className="px-3 py-2 font-medium">{site.extract.businessName}</td>
+                <td className="px-3 py-2 font-mono tabular-nums">{totals.join(' + ') || NO_VALUE}</td>
+                <td className="px-3 py-2">{quote?.lines.length ?? 0}</td>
+                <td className="px-3 py-2 text-muted-foreground">{missing || t('quotes.none')}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function primaryTotal(quote: SiteQuote | undefined): number {
+  const amounts = Object.values(quote?.totals ?? {})
+  return amounts.length > 0 ? amounts[0] : Number.POSITIVE_INFINITY
+}

@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "service_broker",
+      "front_man": "service_broker_front",
+      "aliases": [
+        "service_broker",
+        "service_broker_front"
+      ],
+      "url": "service_broker"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

@@ -1,0 +1,89 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import { AiSettingsDialog } from '@/components/service-bridge/ai-settings-dialog'
+import { AppHeader } from '@/components/service-bridge/app-header'
+import { RequestPanel } from '@/components/service-bridge/request-panel'
+import { SourcesPanel } from '@/components/service-bridge/sources-panel'
+import { WorkbenchTabs } from '@/components/service-bridge/workbench-tabs'
+import { useAiSettings } from '@/hooks/use-ai-settings'
+import { useWorkbench, type Workbench } from '@/hooks/use-workbench'
+import { isByokConfigured } from '@/lib/ai-settings'
+import { LINE_IDS } from '@/lib/quote'
+
+declare global {
+  interface Window {
+    __serviceBridgeActions?: {
+      getState: () => Record<string, unknown>
+      analyzeUrl: (url: string) => Promise<Record<string, unknown>>
+      updateRequest: (args: { request?: string; carpetAreaM2?: number; upholsteryItems?: number }) => Record<string, unknown>
+    }
+  }
+}
+
+export function ServiceBridge() {
+  const { settings, save } = useAiSettings()
+  const workbench = useWorkbench(settings)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const workbenchRef = useRef<Workbench>(workbench)
+  useEffect(() => { workbenchRef.current = workbench })
+
+  useEffect(() => {
+    window.__serviceBridgeActions = {
+      getState: () => {
+        const wb = workbenchRef.current
+        return {
+          ok: true,
+          service: 'ServiceBridge',
+          language: wb.language,
+          partnerLink: 'https://lingo-bridge-271272218381.us-central1.run.app',
+          request: wb.request,
+          params: wb.params,
+          sites: wb.sites.map((site) => ({
+            siteKey: site.siteKey,
+            businessName: site.extract.businessName,
+            sourceUrl: site.extract.sourceUrl,
+            offers: site.extract.offers,
+          })),
+          quotes: wb.quotes,
+        }
+      },
+      analyzeUrl: async (url: string) => {
+        const wb = workbenchRef.current
+        wb.addUrl(url)
+        await wb.analyze()
+        return { ok: true, queuedUrl: url }
+      },
+      updateRequest: (args) => {
+        const wb = workbenchRef.current
+        if (typeof args.request === 'string' && args.request.trim()) {
+          wb.setRequest(args.request.trim())
+        }
+        if (typeof args.carpetAreaM2 === 'number' && args.carpetAreaM2 >= 0) {
+          wb.updateParams(LINE_IDS[0], { quantity: args.carpetAreaM2 })
+        }
+        if (typeof args.upholsteryItems === 'number' && args.upholsteryItems >= 0) {
+          wb.updateParams(LINE_IDS[1], { quantity: args.upholsteryItems })
+        }
+        return { ok: true, request: wb.request, params: wb.params }
+      },
+    }
+    return () => {
+      delete window.__serviceBridgeActions
+    }
+  }, [])
+
+  return (
+    <div className="flex min-h-dvh w-full flex-col overflow-x-clip">
+      <AppHeader byokActive={isByokConfigured(settings)} onOpenSettings={() => setSettingsOpen(true)} />
+      <main className="mx-auto grid w-full max-w-7xl flex-1 gap-6 p-4 md:p-6 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <SourcesPanel workbench={workbench} />
+          <RequestPanel workbench={workbench} />
+        </div>
+        <WorkbenchTabs workbench={workbench} />
+      </main>
+      <AiSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} settings={settings} onSave={save} />
+    </div>
+  )
+}

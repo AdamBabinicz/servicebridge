@@ -1,0 +1,81 @@
+{
+  "brand": "ServiceBridge Assistant",
+  "networks": [
+    {
+      "name": "service_broker",
+      "front_man": "service_broker_front",
+      "hocon": "./service_broker.network.json",
+      "description": "Bridges public business websites into verified service quotes with provenance and explicit peer consent.",
+      "tags": [
+        "service-quotes",
+        "small-business",
+        "provenance",
+        "consent-first"
+      ],
+      "sample_queries": [
+        "Compare carpet cleaning prices from two public business sites for 20 m2.",
+        "Analyze offers and prices from a public service website URL with source provenance.",
+        "Book and pay for a cleaning appointment directly on the business website."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [
+    "https://lingo-bridge-271272218381.us-central1.run.app"
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls approved partner sites in allowed_peers only after visitor consent."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "service_broker",
+    "front_man": "service_broker_front",
+    "available": false,
+    "reason": "Static browser bundle; cross-site calls use the action bridge."
+  },
+  "theme": {
+    "primary": "#0f5257"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "service_broker",
+        "front_man": "service_broker_front",
+        "aliases": [
+          "service_broker",
+          "service_broker_front"
+        ],
+        "url": "service_broker"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_site_state",
+      "analyze_public_site",
+      "update_quote_request"
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "networks": [
+    {
+      "name": "service_broker"
+    }
+  ],
+  "actions": {
+    "version": 1,
+    "module": "./bridge-actions.js"
+  }
+}
