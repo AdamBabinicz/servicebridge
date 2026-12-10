@@ -389,19 +389,24 @@ function textUnit(lines: string[], index: number): OfferUnit {
   return 'unspecified'
 }
 
+const EMPTY_OFFER_PREFIX = /^(?:(?:cena|ceny|price|prices)\s*:?\s*)?(?:od|from|starting\s+at)?$/i
+
 /** Text before the price on the same line, else a preceding plain label, else the whole line. */
 function offerNameFor(lines: string[], index: number, priceStart: number): string {
   const line = lines[index]
   const before = line.slice(0, priceStart).replace(/[\s|:–—\-·•]+$/u, '').trim()
-  if (before.length >= 2) return before.slice(0, 160)
-  const previous = lines[index - 1]
-  if (
-    previous &&
-    previous.length <= HEADER_MAX_LENGTH &&
-    matchPrice(previous) === null &&
-    inferUnit(previous) === 'unspecified'
-  ) {
-    return previous.slice(0, 160)
+  if (before.length >= 2 && !EMPTY_OFFER_PREFIX.test(before)) return before.slice(0, 160)
+  for (let prev = index - 1; prev >= Math.max(0, index - HEADER_LOOKBACK); prev--) {
+    const candidate = lines[prev]
+    if (
+      candidate &&
+      candidate.length <= HEADER_MAX_LENGTH &&
+      matchPrice(candidate) === null &&
+      inferUnit(candidate) === 'unspecified' &&
+      !/[.!?]$/.test(candidate)
+    ) {
+      return candidate.slice(0, 160)
+    }
   }
   return line.slice(0, 160)
 }
@@ -444,7 +449,7 @@ export function mergeRenderedText(site: SiteExtract, markdown: string): SiteExtr
   return { ...site, offers, warnings, renderedFallback: true }
 }
 
-const PRICE_LABEL = /^(?:cena|price)\s*:?\s*(od|from)?\s*:?\s+/i
+const PRICE_LABEL = /^(?:(?:cena|ceny|price|prices)\s*:?\s*(?:od|from)?|(?:od|from|starting\s+at))\s*:?\s+/i
 
 /** Plain lines from rendered Markdown. A price line that opens with a "Cena:od" label takes the nearest heading as its service name. */
 function markdownToLines(markdown: string): string[] {
@@ -453,7 +458,7 @@ function markdownToLines(markdown: string): string[] {
   for (const raw of markdown.split('\n')) {
     const line = plainMarkdownLine(raw)
     if (/^\s*#{1,6}\s/.test(raw)) heading = line
-    const label = PRICE_LABEL.exec(line)
+    const label = matchPrice(line) ? PRICE_LABEL.exec(line) : null
     const normalized = label && heading ? `${heading} | ${line.slice(label[0].length)}` : line
     if (normalized.length < 2 || /^[-:| ]+$/.test(normalized) || lines[lines.length - 1] === normalized) continue
     lines.push(normalized)
