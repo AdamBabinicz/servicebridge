@@ -94,7 +94,7 @@ test('compares pasted offers deterministically in zero-key mode with provenance'
   const rows = page.locator('table tbody tr')
   await expect(rows).toHaveCount(2)
   await expect(rows.nth(0)).toContainText('Cheap Bike Shop')
-  await expect(rows.nth(0)).toContainText('200')
+  await expect(rows.nth(0)).toContainText('200.00 PLN')
   await expect(rows.nth(1)).toContainText('Premium Bike Shop')
   await expect(rows.nth(1)).toContainText('400')
 

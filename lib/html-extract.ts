@@ -525,7 +525,7 @@ function collectContacts(
   const links = new Set<string>()
 
   for (const match of html.matchAll(/href=["']mailto:([^"'?]+)/gi)) emails.add(decodeEntities(match[1]).trim())
-  for (const match of html.matchAll(/href=["']tel:([^"']+)/gi)) phones.add(decodeEntities(match[1]).trim())
+  for (const match of html.matchAll(/href=["']tel:([^"']+)/gi)) phones.add(decodeEntities(match[1]).replace(/^\/+/, '').trim())
   for (const match of html.matchAll(/href=["'](https?:\/\/[^"'#\s]+)/gi)) {
     if (links.size >= MAX_LINKS) break
     links.add(decodeEntities(match[1]))
@@ -550,9 +550,23 @@ function collectContacts(
 
   return {
     emails: [...emails].filter(isPlausibleEmail).slice(0, 10),
-    phones: [...phones].slice(0, 10),
+    phones: dedupePhones(phones),
     links: [...links].slice(0, MAX_LINKS),
   }
+}
+
+function dedupePhones(values: Iterable<string>): string[] {
+  const byDigits = new Map<string, string>()
+  for (const raw of values) {
+    const cleaned = raw.replace(/^\/+/, '').trim()
+    const digits = cleaned.replace(/\D/g, '')
+    if (digits.length < 7) continue
+    const existing = byDigits.get(digits)
+    if (!existing || (!/[+\s()-]/.test(existing) && /[+\s()-]/.test(cleaned))) {
+      byDigits.set(digits, cleaned)
+    }
+  }
+  return [...byDigits.values()].slice(0, 10)
 }
 
 function isPlausibleEmail(value: string): boolean {

@@ -217,6 +217,13 @@ export function computeSiteQuote({
 
 export function formatMoney(amount: number, currency: string, language: Language): string {
   try {
+    if (currency === 'PLN' && language === 'en') {
+      const formatted = new Intl.NumberFormat(INTL_LOCALES.en, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }).format(amount)
+      return `${formatted} PLN`
+    }
     return new Intl.NumberFormat(INTL_LOCALES[language], {
       style: 'currency',
       currency,
