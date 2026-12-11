@@ -49,15 +49,15 @@ class SiteActions {
   static updateQuoteRequestAction() {
     return {
       name: 'update_quote_request',
-      description: 'Call it only when the visitor asks to update the quote query or requested quantities (carpet m2 or upholstery items) on the ServiceBridge page.',
+      description: 'Call it only when the visitor asks to update the quote query or requested quantities on the ServiceBridge page.',
       effect: 'write',
       inputSchema: {
         type: 'object',
         additionalProperties: false,
         properties: {
           request: { type: 'string', maxLength: 600 },
-          carpetAreaM2: { type: 'number', minimum: 0 },
-          upholsteryItems: { type: 'integer', minimum: 0 },
+          primaryQuantity: { type: 'number', minimum: 0 },
+          secondaryQuantity: { type: 'number', minimum: 0 },
         },
       },
       execute: SiteActions.updateQuoteRequest,

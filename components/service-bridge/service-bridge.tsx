@@ -16,7 +16,7 @@ declare global {
     __serviceBridgeActions?: {
       getState: () => Record<string, unknown>
       analyzeUrl: (url: string) => Promise<Record<string, unknown>>
-      updateRequest: (args: { request?: string; carpetAreaM2?: number; upholsteryItems?: number }) => Record<string, unknown>
+      updateRequest: (args: { request?: string; primaryQuantity?: number; secondaryQuantity?: number; carpetAreaM2?: number; upholsteryItems?: number }) => Record<string, unknown>
     }
   }
 }
@@ -59,11 +59,13 @@ export function ServiceBridge() {
         if (typeof args.request === 'string' && args.request.trim()) {
           wb.setRequest(args.request.trim())
         }
-        if (typeof args.carpetAreaM2 === 'number' && args.carpetAreaM2 >= 0) {
-          wb.updateParams(LINE_IDS[0], { quantity: args.carpetAreaM2 })
+        const primary = args.primaryQuantity ?? args.carpetAreaM2
+        const secondary = args.secondaryQuantity ?? args.upholsteryItems
+        if (typeof primary === 'number' && primary >= 0) {
+          wb.updateParams(LINE_IDS[0], { quantity: primary })
         }
-        if (typeof args.upholsteryItems === 'number' && args.upholsteryItems >= 0) {
-          wb.updateParams(LINE_IDS[1], { quantity: args.upholsteryItems })
+        if (typeof secondary === 'number' && secondary >= 0) {
+          wb.updateParams(LINE_IDS[1], { quantity: secondary })
         }
         return { ok: true, request: wb.request, params: wb.params }
       },

@@ -13,9 +13,9 @@
         "consent-first"
       ],
       "sample_queries": [
-        "Compare carpet cleaning prices from two public business sites for 20 m2.",
-        "Analyze offers and prices from a public service website URL with source provenance.",
-        "Book and pay for a cleaning appointment directly on the business website."
+        "Compare service quotes from two public business websites with verbatim source provenance.",
+        "Analyze offers, currencies, and units from a public website URL and compute deterministic line totals.",
+        "Book and pay for a service directly on the provider's official website."
       ]
     }
   ],

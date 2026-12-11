@@ -112,7 +112,8 @@ function ExampleSelect({ workbench }: { workbench: Workbench }) {
     const preset = SAMPLE_PRESETS.find((candidate) => candidate.id === event.target.value)
     if (!preset) return
     if (preset.source.kind === 'url') workbench.addUrl(preset.source.url)
-    else workbench.addPaste(preset.source.html, t(preset.labelKey))
+    else if (preset.source.kind === 'html') workbench.addPaste(preset.source.html, t(preset.labelKey))
+    else preset.source.sites.forEach((site) => workbench.addPaste(site.html, t(site.labelKey)))
   }
 
   return (

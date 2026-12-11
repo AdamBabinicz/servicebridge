@@ -2,7 +2,7 @@
 
 Universal, consent-first Open Agentic Web service broker (MVP Profile 0.3). Turns ordinary public small-business websites into verifiable service quotes with verbatim source provenance, robots.txt compliance, deterministic arithmetic, and human-confirmed inquiry preparation.
 
-> Note on test targets: External business websites analyzed in demos (such as https://pranie-dywanow.j.pl/ or any public URL entered by a visitor) are separate public websites read purely for demonstration and are not part of the ServiceBridge application.
+> Note on test targets: External business websites analyzed during live tests (across North America, Europe, and worldwide) are independent public websites read purely for demonstration and are not part of the ServiceBridge application.
 
 ## Architecture & Key Capabilities
 
