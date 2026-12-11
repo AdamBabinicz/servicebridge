@@ -12,7 +12,7 @@ import { loadDeclaredPartner, localizeWithRuntimePartner, type PartnerDescriptor
 import type { TranslationKey } from '@/src/i18n/en'
 import { message } from '@/src/i18n/message'
 import { useLocale } from '@/src/i18n/locale-provider'
-import { translateMessage } from '@/src/i18n/translate'
+import { preventPolishOrphans, translateMessage } from '@/src/i18n/translate'
 
 const TRACE_STATUS_KEYS: Record<TraceStatus, TranslationKey> = {
   running: 'trace.status.running',
@@ -145,7 +145,7 @@ export function TraceTab({ workbench }: { workbench: Workbench }) {
               <span className="text-xs font-semibold">{t('trace.localizedHeading', { label: localized.label })}</span>
               <CopyButton text={localized.text} label={t('files.copy')} />
             </div>
-            <p className="whitespace-pre-wrap break-words">{localized.text}</p>
+            <p className="whitespace-pre-wrap break-words">{workbench.language === 'en' ? preventPolishOrphans(localized.text) : localized.text}</p>
           </div>
         ) : null}
       </section>

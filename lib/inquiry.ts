@@ -20,7 +20,7 @@ export type InquiryDraft = {
 
 /** Builds a customer message from the requested lines, their units and verbatim citations. The comparison prompt is never copied in. */
 export function buildInquiryDraft(input: InquiryInput): InquiryDraft {
-  const { t } = createTranslator(input.language)
+  const { t } = createTranslator(input.language, { plainText: true })
   const lines = input.quote.lines.map((line) =>
     t('inquiry.line', {
       name: line.offerName || t('offer.unnamed'),
