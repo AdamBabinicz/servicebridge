@@ -245,3 +245,38 @@ test('auto-routes EU Otari keys and extracts token from pasted shell snippet', a
   const cleared = await page.evaluate(() => JSON.parse(window.localStorage.getItem('servicebridge.ai-settings.v1') || '{}'))
   expect(cleared.apiKey).toBe('')
 })
+
+test('exposes SEO endpoints, SSR tab aria-controls, and heading names for od/from prices', async ({ page, request }) => {
+  for (const path of ['/robots.txt', '/sitemap.xml', '/manifest.webmanifest', '/opengraph-image', '/icon', '/apple-icon']) {
+    const res = await request.get(path)
+    expect(res.status(), path).toBe(200)
+  }
+
+  const homeHtml = await (await request.get('/')).text()
+  expect(homeHtml).toContain('apple-touch-icon')
+
+  await page.goto('/')
+  await page.getByRole('button', { name: 'EN', exact: true }).click()
+  const activeTab = page.getByRole('tab', { selected: true })
+  const controlsId = await activeTab.getAttribute('aria-controls')
+  expect(controlsId).toBeTruthy()
+  await expect(page.getByRole('tabpanel')).toHaveAttribute('id', String(controlsId))
+
+  await page.getByText('Paste raw text or HTML instead').click()
+  await page.getByLabel('Label').fill('Sweet Pastry Studio')
+  await page.getByLabel('Text or HTML').fill(
+    '<!doctype html><html><head><title>Sweet Pastry Studio</title></head><body><h3>Wedding cake</h3><p>from 600 PLN per item</p><h3>Candy bar</h3><p>Cena: od 1500 PLN</p></body></html>',
+  )
+  await page.getByRole('button', { name: 'Add pasted content' }).click()
+
+  await page.getByRole('textbox', { name: 'Request' }).fill('Candy bar')
+  await page.getByLabel('Primary quantity').fill('2')
+  await page.getByLabel('Second quantity').fill('0')
+  await page.getByRole('button', { name: 'Analyze & Quote (Zero-Key)' }).click()
+
+  const rows = page.locator('table tbody tr')
+  await expect(rows).toHaveCount(1)
+  await expect(rows.nth(0)).toContainText('Sweet Pastry Studio')
+  await expect(rows.nth(0)).toContainText('3,000.00 PLN')
+  await expect(page.getByText('Candy bar', { exact: true }).first()).toBeVisible()
+})
