@@ -377,3 +377,18 @@ test('computes deterministic SHA-256 evidence hashes and exports verifiable quot
   expect(audit.quotes[0].lines[0].evidenceSha256).toBe(uiHash)
   expect(JSON.stringify(audit)).not.toContain('privateNote')
 })
+
+test('auto-analyses idle loaded sources when running multi-agent network directly', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'EN', exact: true }).click()
+  await page.getByLabel('Load example').selectOption('global-vendor-comparison')
+  await page.getByRole('textbox', { name: 'Request' }).fill('Technical audit')
+  await page.getByRole('button', { name: 'Run Multi-Agent Network (Browser)' }).click()
+
+  await expect(page.getByText('Analyze at least one website before running the network.')).toHaveCount(0)
+  const rows = page.locator('table tbody tr')
+  await expect(rows).toHaveCount(2)
+  await expect(rows.nth(0)).toContainText('Harborline Digital Services')
+  await page.getByRole('tab', { name: 'Agent Network Trace' }).click()
+  await expect(page.getByText('Service Coordinator').first()).toBeVisible()
+})

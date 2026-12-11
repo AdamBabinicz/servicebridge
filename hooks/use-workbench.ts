@@ -253,8 +253,14 @@ export function useWorkbench(settings: AiSettings) {
     setIsRunning(true)
     try {
       const draft = queueDraftUrl()
-      const analysedDraft = draft ? await fetchSources([draft]) : []
-      const readySites = toSiteInputs([...sources, ...analysedDraft])
+      const pending = [...sources.filter((source) => source.status !== 'ready'), ...(draft ? [draft] : [])]
+      const analysed = pending.length > 0 ? await fetchSources(pending) : []
+      const outcomeById = new Map(analysed.map((source) => [source.id, source]))
+      const updatedSources = [
+        ...sources.map((source) => outcomeById.get(source.id) ?? source),
+        ...(draft ? [outcomeById.get(draft.id) ?? draft] : []),
+      ]
+      const readySites = toSiteInputs(updatedSources)
       if (readySites.length === 0) {
         setNotice(message('errors.needSites'))
         return
