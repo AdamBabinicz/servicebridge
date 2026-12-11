@@ -16,6 +16,7 @@ import {
   type QuoteParams,
   type SiteQuote,
 } from '@/lib/quote'
+import { lineEvidenceHash } from '@/lib/provenance'
 import type { RobotsDecision, SiteExtract } from '@/lib/types'
 import { useLocale } from '@/src/i18n/locale-provider'
 import { translateMessage } from '@/src/i18n/translate'
@@ -152,6 +153,9 @@ export function QuoteCard({
                   <blockquote className="mt-1 rounded bg-muted p-2 font-mono break-words text-foreground">
                     {line.provenance.verbatim}
                   </blockquote>
+                  <p className="mt-1.5 font-mono text-[11px] break-all text-muted-foreground">
+                    {t('quoteCard.evidenceHash', { hash: lineEvidenceHash(line, extract.sourceUrl) })}
+                  </p>
                 </details>
               </li>
             ))}

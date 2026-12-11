@@ -1,9 +1,12 @@
 'use client'
 
 import { useState } from 'react'
+import { CopyButton } from '@/components/service-bridge/copy-button'
+import { Button } from '@/components/ui/button'
 import { InquiryDialog } from '@/components/service-bridge/inquiry-dialog'
 import { QuoteCard } from '@/components/service-bridge/quote-card'
 import type { Workbench } from '@/hooks/use-workbench'
+import { buildQuoteAuditReport } from '@/lib/provenance'
 import type { SiteInput } from '@/lib/agent-network'
 import { formatMoney, requestLineLabel, type QuoteParams, type SiteQuote } from '@/lib/quote'
 import { useLocale } from '@/src/i18n/locale-provider'
@@ -24,6 +27,23 @@ export function QuotesTab({ workbench }: { workbench: Workbench }) {
   )
   const inquirySite = ranked.find((site) => site.siteKey === inquirySiteKey) ?? null
   const inquiryQuote = inquirySite ? quoteBySite.get(inquirySite.siteKey) : undefined
+  const auditJson = JSON.stringify(
+    buildQuoteAuditReport({ sites: ranked, quoteBySite, params: workbench.params, requestText: workbench.request }),
+    null,
+    2,
+  )
+
+  function handleDownloadAudit() {
+    const blob = new Blob([auditJson], { type: 'application/json;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = 'servicebridge-quote-audit.json'
+    document.body.appendChild(anchor)
+    anchor.click()
+    document.body.removeChild(anchor)
+    URL.revokeObjectURL(url)
+  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -33,6 +53,12 @@ export function QuotesTab({ workbench }: { workbench: Workbench }) {
         </p>
       ) : null}
       <ComparisonTable sites={ranked} quoteBySite={quoteBySite} params={workbench.params} />
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <CopyButton text={auditJson} label={t('quotes.copyAudit')} />
+        <Button type="button" variant="outline" size="sm" onClick={handleDownloadAudit}>
+          {t('quotes.downloadAudit')}
+        </Button>
+      </div>
       {ranked.map((site) => (
         <QuoteCard
           key={site.siteKey}

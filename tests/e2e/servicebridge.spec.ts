@@ -346,3 +346,34 @@ test('extracts HTML table pricing in GBP, CHF, and CAD currencies deterministica
   await expect(rows.nth(0)).toContainText('600')
   await expect(rows.nth(0)).toContainText('CA$')
 })
+
+test('computes deterministic SHA-256 evidence hashes and exports verifiable quote audit JSON', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'EN', exact: true }).click()
+  await page.getByLabel('Load example').selectOption('global-vendor-comparison')
+  await page.getByRole('textbox', { name: 'Request' }).fill('Technical audit')
+  await page.getByLabel('Primary quantity').fill('2')
+  await page.getByLabel('Second quantity').fill('0')
+  await page.getByRole('button', { name: 'Analyze & Quote (Zero-Key)' }).click()
+
+  await page.getByText('Provenance & Grounding').first().click()
+  const hashLine = page.locator('article details').first().getByText(/SHA-256:\s+[0-9a-f]{64}/)
+  await expect(hashLine).toBeVisible()
+  const uiHash = ((await hashLine.textContent()) ?? '').replace(/^SHA-256:\s*/, '').trim()
+
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download audit JSON' }).click()
+  const download = await downloadPromise
+  expect(download.suggestedFilename()).toBe('servicebridge-quote-audit.json')
+  const stream = await download.createReadStream()
+  const chunks: Buffer[] = []
+  if (stream) {
+    for await (const chunk of stream) chunks.push(Buffer.from(chunk))
+  }
+  const audit = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  expect(audit.schema).toBe('servicebridge.quote-audit.v1')
+  expect(audit.reportSha256).toMatch(/^[0-9a-f]{64}$/)
+  expect(audit.quotes).toHaveLength(2)
+  expect(audit.quotes[0].lines[0].evidenceSha256).toBe(uiHash)
+  expect(JSON.stringify(audit)).not.toContain('privateNote')
+})

@@ -83,6 +83,8 @@ export const pl: Record<TranslationKey, string> = {
   'quotes.colLines': 'Dopasowane pozycje',
   'quotes.colMissing': 'Brak oferty',
   'quotes.none': 'Brak',
+  'quotes.copyAudit': 'Kopiuj audyt JSON',
+  'quotes.downloadAudit': 'Pobierz audyt JSON',
 
   'unit.m2': 'za m²',
   'unit.hour': 'za godzinę',
@@ -115,6 +117,7 @@ export const pl: Record<TranslationKey, string> = {
   'quoteCard.lineMath': '{quantity} × {price}',
   'quoteCard.unitUnspecified': 'jednostka nieokreślona, potwierdź u wykonawcy',
   'quoteCard.provenance': 'Pochodzenie i dowód',
+  'quoteCard.evidenceHash': 'SHA-256: {hash}',
   'quoteCard.noRate': 'Nie znaleziono pasującej stawki dla żądanych usług.',
   'quoteCard.notOffered': 'Brak oferty na tej stronie: {categories}.',
   'quoteCard.total': 'Suma: {total}',

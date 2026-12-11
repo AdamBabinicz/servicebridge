@@ -81,6 +81,8 @@ export const en = {
   'quotes.colLines': 'Matched lines',
   'quotes.colMissing': 'Not offered',
   'quotes.none': 'None',
+  'quotes.copyAudit': 'Copy audit JSON',
+  'quotes.downloadAudit': 'Download audit JSON',
 
   'unit.m2': 'per m²',
   'unit.hour': 'per hour',
@@ -113,6 +115,7 @@ export const en = {
   'quoteCard.lineMath': '{quantity} × {price}',
   'quoteCard.unitUnspecified': 'unit unspecified, confirm with provider',
   'quoteCard.provenance': 'Provenance & Grounding',
+  'quoteCard.evidenceHash': 'SHA-256: {hash}',
   'quoteCard.noRate': 'No matching rate was found for the requested services.',
   'quoteCard.notOffered': 'Not offered on this page: {categories}.',
   'quoteCard.total': 'Total: {total}',
