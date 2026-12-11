@@ -314,3 +314,35 @@ test('loads global multi-vendor USD comparison preset and supports universal upd
   await page.evaluate(() => (window as unknown as { __serviceBridgeActions?: { updateRequest: (a: Record<string, unknown>) => void } }).__serviceBridgeActions?.updateRequest({ primaryQuantity: 2 }))
   await expect(rows.nth(0)).toContainText('360')
 })
+
+test('extracts HTML table pricing in GBP, CHF, and CAD currencies deterministically', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'EN', exact: true }).click()
+  await page.getByText('Paste raw text or HTML instead').click()
+  await page.getByLabel('Label').fill('Global Advisory Table')
+  await page.getByLabel('Text or HTML').fill(
+    '<!doctype html><html><head><title>Global Advisory Table</title></head><body><table><tbody><tr><td>Security audit</td><td>&pound;120</td><td>per item</td></tr><tr><td>Cloud consulting</td><td>CHF 250</td><td>per hr</td></tr><tr><td>API onboarding</td><td>CA$ 300</td><td>per project</td></tr></tbody></table></body></html>',
+  )
+  await page.getByRole('button', { name: 'Add pasted content' }).click()
+
+  await page.getByRole('textbox', { name: 'Request' }).fill('Security audit and Cloud consulting')
+  await page.getByLabel('Primary quantity').fill('2')
+  await page.getByLabel('Second quantity').fill('1')
+  await page.getByRole('button', { name: 'Analyze & Quote (Zero-Key)' }).click()
+
+  const rows = page.locator('table tbody tr')
+  await expect(rows).toHaveCount(1)
+  await expect(rows.nth(0)).toContainText('Global Advisory Table')
+  await expect(rows.nth(0)).toContainText('240')
+  await expect(rows.nth(0)).toContainText('£')
+  await expect(rows.nth(0)).toContainText('CHF')
+  await expect(rows.nth(0)).toContainText('250')
+
+  await page.getByRole('textbox', { name: 'Request' }).fill('API onboarding')
+  await page.getByLabel('Primary quantity').fill('2')
+  await page.getByLabel('Second quantity').fill('0')
+  await page.getByRole('button', { name: 'Analyze & Quote (Zero-Key)' }).click()
+
+  await expect(rows.nth(0)).toContainText('600')
+  await expect(rows.nth(0)).toContainText('CA$')
+})

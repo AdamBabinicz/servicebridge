@@ -23,6 +23,8 @@ const NAMED_ENTITIES: Record<string, string> = {
   copy: '©',
   reg: '®',
   euro: '€',
+  pound: '£',
+  yen: '¥',
   ndash: '–',
   mdash: '—',
   hellip: '…',
@@ -32,10 +34,10 @@ const NAMED_ENTITIES: Record<string, string> = {
 }
 
 const PRICE_SUFFIX_PATTERN =
-  /(\d{1,3}(?:[\s\u00a0.,]\d{3})*(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s*(zł|pln|eur|€|usd|\$)/i
+  /(\d{1,3}(?:[\s\u00a0.,]\d{3})*(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s*((?:zł|pln|eur|usd|gbp|chf|cad|aud|jpy|sek|nok|dkk|czk)(?![a-zA-Z\p{L}])|[€$£¥])/iu
 
 const PRICE_PREFIX_PATTERN =
-  /(?:\b(us\$|usd|eur|pln)|([\$€]))\s*(\d{1,3}(?:[\s\u00a0.,]\d{3})*(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)/i
+  /(?:\b(us\$|ca\$|au\$|a\$|(?:usd|eur|pln|gbp|chf|cad|aud|jpy|sek|nok|dkk|czk)\b)|([\$€£¥]))\s*(\d{1,3}(?:[\s\u00a0.,]\d{3})*(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)/i
 
 function matchPrice(line: string): { amountRaw: string; currencyRaw: string; index: number } | null {
   const suffix = line.match(PRICE_SUFFIX_PATTERN)
@@ -53,13 +55,13 @@ function matchPrice(line: string): { amountRaw: string; currencyRaw: string; ind
 }
 
 const EXCERPT_PATTERN =
-  /(zł|pln|eur|€|usd|\$|dywan|wykład|wyklad|tapic|sof|kanap|narożn|narozn|mebl|kostk|płyt|plyt|pranie|czyszcz|carpet|rug|upholster|sofa|cleaning|price|room|tune|cena|ceny|m²|m2)/i
+  /(zł|pln|eur|€|usd|\$|gbp|£|chf|cad|aud|jpy|¥|sek|nok|dkk|czk|audit|consult|rate|fee|hour|session|project|service|quote|estimate|tarif|preis|dywan|wykład|wyklad|tapic|sof|kanap|narożn|narozn|mebl|kostk|płyt|plyt|pranie|czyszcz|carpet|rug|upholster|sofa|cleaning|price|room|tune|cena|ceny|m²|m2)/i
 
 const UNIT_M2 = /(m²|m2|mkw|m\.\s?kw|\/\s?m\b|za\s+m\b|per\s+m\b|metr)/i
 const UNIT_KM = /(\bkm\b|\/\s?km\b|za\s+km\b|per\s+km\b|kilometr)/i
-const UNIT_HOUR = /(\/\s?h\b|\/\s?hr\b|\/\s?godz|za\s+godz|\bgodz|godzin|per\s+hour|\/\s?hour|\bhourly\b|\bhours?\b)/i
+const UNIT_HOUR = /(\/\s?h\b|\/\s?hr\b|\/\s?godz|za\s+godz|\bgodz|godzin|per\s+(?:hour|hr)\b|\/\s?hour|\bhourly\b|\bhours?\b)/i
 const UNIT_ITEM =
-  /(szt\.?|sztuk|\bkrzesł|\bpcs\b|\bpieces?\b|za\s+(sztuk|miejsc|fotel|sof|kanap|element|posadz)|\/\s?szt|\/\s?(item|room|step|stair|bike)\b|per\s+(item|piece|seat|unit|room|step|stair|bike|service))/i
+  /(szt\.?|sztuk|\bkrzesł|\bpcs\b|\bpieces?\b|za\s+(sztuk|miejsc|fotel|sof|kanap|element|posadz)|\/\s?szt|\/\s?(item|room|step|stair|bike|session|visit|project|audit|report)\b|per\s+(item|piece|seat|unit|room|step|stair|bike|service|session|visit|project|audit|report))/i
 
 /** UN/CEFACT unit codes, as used by schema.org unitCode. */
 const UNIT_CODES: Partial<Record<string, OfferUnit>> = {
@@ -215,6 +217,11 @@ export function normalizeCurrency(raw: string): string {
   if (value === 'zł' || value === 'zl' || value === 'pln') return 'PLN'
   if (value === '€' || value === 'eur') return 'EUR'
   if (value === '$' || value === 'us$' || value === 'usd') return 'USD'
+  if (value === '£' || value === 'gbp') return 'GBP'
+  if (value === 'chf') return 'CHF'
+  if (value === 'ca$' || value === 'cad') return 'CAD'
+  if (value === 'au$' || value === 'a$' || value === 'aud') return 'AUD'
+  if (value === '¥' || value === 'jpy') return 'JPY'
   return raw.trim().toUpperCase() || 'UNKNOWN'
 }
 
@@ -250,7 +257,7 @@ function htmlToLines(html: string): string[] {
 
   const lines: string[] = []
   for (const raw of decodeEntities(withBreaks).split('\n')) {
-    const line = raw.replace(/\s+/g, ' ').replace(/(\|\s*)+/g, '| ').replace(/^\|\s*|\s*\|$/g, '').trim()
+    const line = raw.replace(/\s+/g, ' ').replace(/(\|\s*)+/g, '| ').trim().replace(/^\|\s*|\s*\|$/g, '').trim()
     if (line.length < 2 || lines[lines.length - 1] === line) continue
     lines.push(line)
   }
@@ -389,7 +396,7 @@ function textUnit(lines: string[], index: number): OfferUnit {
   return 'unspecified'
 }
 
-const EMPTY_OFFER_PREFIX = /^(?:(?:cena|ceny|price|prices)\s*:?\s*)?(?:od|from|starting\s+at)?$/i
+const EMPTY_OFFER_PREFIX = /^(?:(?:cena|ceny|price|prices|rate|rates|fee|fees|cost|tarif|preis)\s*:?\s*)?(?:od|ab|desde|from|starting\s+at|min\.?)?$/i
 
 /** Text before the price on the same line, else a preceding plain label, else the whole line. */
 function offerNameFor(lines: string[], index: number, priceStart: number): string {
@@ -449,7 +456,7 @@ export function mergeRenderedText(site: SiteExtract, markdown: string): SiteExtr
   return { ...site, offers, warnings, renderedFallback: true }
 }
 
-const PRICE_LABEL = /^(?:(?:cena|ceny|price|prices)\s*:?\s*(?:od|from)?|(?:od|from|starting\s+at))\s*:?\s+/i
+const PRICE_LABEL = /^(?:(?:cena|ceny|price|prices|rate|rates|fee|fees|cost|tarif|preis)\s*:?\s*(?:od|ab|desde|from|min\.?)?|(?:od|ab|desde|from|starting\s+at|min\.?))\s*:?\s+/i
 
 /** Plain lines from rendered Markdown. A price line that opens with a "Cena:od" label takes the nearest heading as its service name. */
 function markdownToLines(markdown: string): string[] {
