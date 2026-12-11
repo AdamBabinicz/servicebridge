@@ -6,9 +6,9 @@ Universal, consent-first Open Agentic Web service broker (MVP Profile 0.3). Turn
 
 ## Architecture & Key Capabilities
 
-- Browser-Executed Multi-Agent Network: Declarative service_broker.hocon compiled via the official Cognizant Neuro SAN browser runtime (public/runtime/), delegating between service_broker_front, site_extractor, quote_calculator, and external peer lingo_bridge.
+- Browser-Executed Multi-Agent Network: Declarative service_broker.hocon compiled via the official Cognizant Neuro SAN browser runtime (public/runtime/), delegating between service_broker_front, site_extractor, quote_calculator, and external peer lingo_bridge, with automatic one-click analysis of pending loaded sources.
 - Zero-Key Deterministic Mode + BYOK / Mozilla Otari: Works out of the box with deterministic offer matching and line-item arithmetic (no LLM ever computes totals). Visitors can optionally connect Mozilla Otari (https://api.otari.ai/api/v1, with automatic EU routing to https://eu.api.otari.ai/api/v1 for otk_v1_eu_ keys and pasted token extraction, alibaba/qwen3.8-flash), OpenRouter, or any OpenAI-compatible endpoint directly from the browser.
-- Strict Provenance & Safety: /api/fetch-site enforces SSRF blocking (no loopback/private IPs), robots.txt checking, 10s timeouts, 2 MB response limits, and per-client rate limiting. Extracts HTML tables and 10+ global currencies, attaches deterministic SHA-256 evidence hashes to every quoted line, and exports verifiable quote audit JSON.
+- Strict Provenance & Safety: /api/fetch-site enforces SSRF blocking (no loopback/private IPs), robots.txt checking, 10s timeouts, 2 MB response limits, and per-client rate limiting. Extracts HTML tables and 10+ global currencies, attaches deterministic SHA-256 evidence hashes to every quoted line, and exports verifiable quote audit JSON (servicebridge.quote-audit.v1).
 - Bidirectional Open Agentic Web: Other agent sites can call <origin>/service_broker read-only via public/bridge/action-bridge.html and public/bridge/bridge-actions.js (callerOrigins: ["*"]), while outbound calls to Lingo Bridge require per-request approval on a consent card.
 - Reusable Community Tool (tools/public-offer-bridge/): Zero-dependency MIT ESM/CLI utility converting public HTML pages into structured offers, provenance citations, and a starter bridge-actions.js.
 
@@ -19,7 +19,7 @@ Universal, consent-first Open Agentic Web service broker (MVP Profile 0.3). Turn
 - public/service_broker.network.json - Compiled Neuro SAN network JSON (generated via build_network.mjs).
 - public/links.json - Published network links file.
 - public/agent-mcp.json, public/.well-known/nsdeploy.json, public/.well-known/nsdeploy-agent.json - Discovery descriptors.
-- public/site-actions.js - Page-local website_* actions (get_site_state, analyze_public_site, update_quote_request).
+- public/site-actions.js - Page-local website_* actions (get_site_state, analyze_public_site, universal primaryQuantity/secondaryQuantity update_quote_request).
 - public/bridge/action-bridge.html, public/bridge/agent-manifest.json, public/bridge/bridge-actions.js - Cross-site read-only bridge (get_site_state, analyze_public_site).
 - public/runtime/ - Official Cognizant agentify-website browser runtime (copied unchanged).
 
@@ -48,7 +48,7 @@ Universal, consent-first Open Agentic Web service broker (MVP Profile 0.3). Turn
 - Live HTTPS app: https://servicebridge-zeta.vercel.app
 - Open Agentic Web directory PR: https://github.com/cognizant-ai-labs/agentic-web/pull/182
 - Community CLI example: node tools/public-offer-bridge/index.mjs https://miraclecleancolorado.com/pricing/
-- Unit tests (`ssrf`, `html-extract`, `quote`, `provenance`, `ai-settings`, `i18n`): pnpm test:unit
+- 5 zero-dependency Node unit tests (`ssrf`, `html-extract`, `quote`, `provenance`, `ai-settings`, `i18n`): pnpm test:unit
 - Typecheck, lint, unit tests, build & 13 Playwright E2E tests: pnpm exec tsc --noEmit && pnpm lint && pnpm test:unit && pnpm build && pnpm test:e2e
 - Test directly against production: BASE_URL=https://servicebridge-zeta.vercel.app pnpm test:e2e
 
