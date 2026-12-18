@@ -286,6 +286,21 @@ export const en = {
   'brief.clientRendered': 'The page is client-rendered; rates come from its structured data.',
   'brief.verifyNote': 'Rates come from the public page. Confirm them with the business before booking.',
   'language.name': 'English',
+  'agentChat.heading': 'Agent Network Chat',
+  'agentChat.description': 'Ask the published service_broker network directly using website_* tools and consent-gated partner calls.',
+  'agentChat.inputLabel': 'Message to agent network',
+  'agentChat.placeholder': 'Ask about loaded quotes, analyze a public URL, or localize with Lingo Bridge...',
+  'agentChat.send': 'Send',
+  'agentChat.sending': 'Running...',
+  'agentChat.zeroKeyNotice': 'Zero-key mode active. Add an API key in AI Model Settings to chat with live LLM agents, or use Analyze & Quote above.',
+  'agentChat.consentHeading': 'Partner consent required',
+  'agentChat.consentOrigin': 'Origin:',
+  'agentChat.consentPreview': 'Outgoing request preview (first 140 characters):',
+  'agentChat.consentAllow': 'Allow once',
+  'agentChat.consentDecline': 'Decline',
+  'agentChat.empty': 'Send a message to run the published service_broker front agent.',
+  'agentChat.userLabel': 'You',
+  'agentChat.assistantLabel': 'ServiceBridge Agent',
 } as const
 
 export type TranslationKey = keyof typeof en

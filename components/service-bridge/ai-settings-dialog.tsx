@@ -136,6 +136,7 @@ function SettingsForm({ settings, onSave, onDone }: SettingsFormProps) {
         <Label htmlFor={ids.apiKey}>{t('settings.apiKey')}</Label>
         <Input
           id={ids.apiKey}
+          data-agent-check="key"
           type="password"
           autoComplete="off"
           spellCheck={false}
@@ -162,7 +163,7 @@ function SettingsForm({ settings, onSave, onDone }: SettingsFormProps) {
         >
           {t('settings.clear')}
         </Button>
-        <Button type="submit" disabled={isSaving}>
+        <Button type="submit" data-agent-check="key-save" disabled={isSaving}>
           {isSaving ? t('settings.saving') : t('settings.save')}
         </Button>
       </DialogFooter>

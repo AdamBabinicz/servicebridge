@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { AiSettingsDialog } from '@/components/service-bridge/ai-settings-dialog'
+import { AgentChatPanel } from '@/components/service-bridge/agent-chat-panel'
 import { AppHeader } from '@/components/service-bridge/app-header'
 import { RequestPanel } from '@/components/service-bridge/request-panel'
 import { SourcesPanel } from '@/components/service-bridge/sources-panel'
@@ -83,7 +84,10 @@ export function ServiceBridge() {
           <SourcesPanel workbench={workbench} />
           <RequestPanel workbench={workbench} />
         </div>
-        <WorkbenchTabs workbench={workbench} />
+        <div className='flex min-w-0 flex-col gap-6'>
+          <WorkbenchTabs workbench={workbench} />
+          <AgentChatPanel settings={settings} />
+        </div>
       </main>
       <AiSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} settings={settings} onSave={save} />
     </div>
