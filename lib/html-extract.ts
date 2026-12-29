@@ -61,7 +61,7 @@ const UNIT_M2 = /((?<![a-zA-Z\p{L}])(?:m²|m2|mkw|m\.\s?kw\.?)|\bsq\.?\s*(?:m|me
 const UNIT_KM = /(\bkm\b|\/\s?km\b|za\s+km\b|per\s+km\b|kilometr)/i
 const UNIT_HOUR = /(\/\s?h\b|\/\s?hr\b|\/\s?godz|za\s+godz|\bgodz|godzin|per\s+(?:hour|hr)\b|\/\s?hour|\bhourly\b|\bhours?\b)/i
 const UNIT_ITEM =
-  /(szt\.?|sztuk|\bkrzesł|\bpcs\b|\bpieces?\b|za\s+(sztuk|miejsc|fotel|sof|kanap|element|posadz)|\/\s?szt|\/\s?(item|room|step|stair|bike|session|visit|project|audit|report)\b|per\s+(item|piece|seat|unit|room|step|stair|bike|service|session|visit|project|audit|report))/i
+  /(szt\.?|sztuk|\bkrzesł|\bpcs\b|\bpieces?\b|za\s+(sztuk|miejsc|fotel|sof|kanap|element|posadz|imprez|pakiet)|\/\s?szt|\/\s?(item|room|step|stair|bike|session|visit|project|audit|report|event|imprez[aęe]?|package|pakiet|booking)\b|per\s+(item|piece|seat|unit|room|step|stair|bike|service|session|visit|project|audit|report|event|package|booking))/i
 
 /** UN/CEFACT unit codes, as used by schema.org unitCode. */
 const UNIT_CODES: Partial<Record<string, OfferUnit>> = {
@@ -90,7 +90,7 @@ export function extractSiteFromHtml({ html, sourceUrl, robots, fetchedAt }: Extr
   const description = cleanText(readMetaDescription(html))
   const structured = readStructuredData(html)
   const jsonLdName = findFirstString(structured, 'name')
-  const businessName = cleanText(jsonLdName || title.split(/\s[-|–]\s/)[0] || sourceUrl)
+  const businessName = cleanText(jsonLdName || title.split(/\s[-|–]\s/)[0] || sourceUrl).replace(/[\s:|–—-]+$/u, '').trim()
 
   const visibleLines = htmlToLines(stripNonContent(html))
   if (visibleLines.length < 3) {
@@ -538,9 +538,13 @@ function collectContacts(
 
   for (const match of html.matchAll(/href=["']mailto:([^"'?]+)/gi)) emails.add(decodeEntities(match[1]).trim())
   for (const match of html.matchAll(/href=["']tel:([^"']+)/gi)) phones.add(decodeEntities(match[1]).replace(/^\/+/, '').trim())
-  for (const match of html.matchAll(/href=["'](https?:\/\/[^"'#\s]+)/gi)) {
+  const bodyForLinks = html
+    .replace(/<head\b[\s\S]*?<\/head>/gi, ' ')
+    .replace(/<(script|style|noscript|svg|template|iframe)\b[\s\S]*?<\/\1\s*>/gi, ' ')
+  for (const match of bodyForLinks.matchAll(/<a\b[^>]*\bhref=["'](https?:\/\/[^"'#\s]+)/gi)) {
     if (links.size >= MAX_LINKS) break
-    links.add(decodeEntities(match[1]))
+    const candidate = decodeEntities(match[1])
+    if (isPlausibleContactLink(candidate)) links.add(candidate)
   }
 
   const textSources = [...lines, description]
@@ -583,4 +587,15 @@ function dedupePhones(values: Iterable<string>): string[] {
 
 function isPlausibleEmail(value: string): boolean {
   return !/\.(png|jpe?g|svg|webp|gif|js|css)$/i.test(value) && !/(example\.|sentry|@2x)/i.test(value)
+}
+
+function isPlausibleContactLink(value: string): boolean {
+  if (/\.(css|js|mjs|woff2?|ttf|eot|png|jpe?g|svg|webp|gif|ico)(?:\?|$)/i.test(value)) return false
+  try {
+    const host = new URL(value).hostname.toLowerCase()
+    if (host === 'fonts.googleapis.com' || host === 'fonts.gstatic.com') return false
+    return true
+  } catch {
+    return false
+  }
 }

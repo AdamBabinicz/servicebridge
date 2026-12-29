@@ -8,6 +8,7 @@ import { normalizeApiKey, normalizeOtariEndpoint } from '@/lib/ai-settings'
 import { buildQuoteAuditReport, lineEvidenceHash, sha256Hex } from '@/lib/provenance'
 import { PARTNER_REQUEST_PREVIEW_LIMIT, buildLocalizationPrompt } from '@/lib/runtime-peer'
 import { isPathAllowed } from '@/lib/robots'
+import { selectSubpageUrls } from '@/lib/subpage-links'
 import { createTranslator, preventPolishOrphans } from '@/src/i18n/translate'
 import { en } from '@/src/i18n/en'
 import { pl } from '@/src/i18n/pl'
@@ -190,4 +191,30 @@ test('robots isPathAllowed applies longest match, wildcard end-anchor, and speci
   assert.equal(isPathAllowed(genericOnly, '/admin/public/list'), true)
   assert.equal(isPathAllowed(genericOnly, '/files/rates.pdf'), false)
   assert.equal(isPathAllowed(genericOnly, '/files/rates.pdf/view'), true)
+})
+
+test('extract handles event/impreza units, trims trailing title punctuation, and excludes head font links', () => {
+  assert.equal(inferUnit('Namioty Imprezowe | 600 zł / impreza'), 'item')
+  assert.equal(inferUnit('DJ set: $450 / event'), 'item')
+  assert.equal(inferUnit('Full package: €300 per package'), 'item')
+
+  const site = extractSiteFromHtml({
+    html: '<html><head><title>Studio Demo:</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter" /><link href="https://fonts.gstatic.com" rel="preconnect" /></head><body><footer><a href="https://studio.example/contact">Contact</a></footer><p>Event rental: 600 PLN / event</p></body></html>',
+    sourceUrl: 'https://studio.example/',
+    robots: { checked: true, allowed: true, note: { key: 'robots.allowed' } },
+    fetchedAt: '2026-12-29T00:00:00Z',
+  })
+  assert.equal(site.businessName, 'Studio Demo')
+  assert.equal(site.offers[0].unit, 'item')
+  assert.deepEqual(site.contacts.links, ['https://studio.example/contact'])
+})
+
+test('selectSubpageUrls discovers international pricing and service pages', () => {
+  const html = '<nav><a href="/plans">Plans</a><a href="/preise">Preise</a><a href="/tarifs">Tarifs</a><a href="/packages">Packages</a><a href="/blog">Blog</a></nav>'
+  const found = selectSubpageUrls(html, new URL('https://global.example/'), 4).map((u) => u.pathname)
+  assert.ok(found.includes('/plans'))
+  assert.ok(found.includes('/packages'))
+  assert.ok(found.includes('/tarifs'))
+  assert.ok(found.includes('/preise'))
+  assert.ok(!found.includes('/blog'))
 })

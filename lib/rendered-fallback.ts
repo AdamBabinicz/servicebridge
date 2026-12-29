@@ -9,7 +9,10 @@ const MAX_RENDERED_CHARS = 500_000
 export async function fetchRenderedText(target: URL): Promise<string | null> {
   try {
     const response = await fetch(`${RENDERER_PREFIX}${target.toString()}`, {
-      headers: { Accept: 'text/plain' },
+      headers: {
+        Accept: 'text/plain',
+        ...(process.env.JINA_API_KEY ? { Authorization: `Bearer ${process.env.JINA_API_KEY}` } : {}),
+      },
       signal: AbortSignal.timeout(RENDERED_TIMEOUT_MS),
       cache: 'no-store',
     })

@@ -3,14 +3,23 @@ import { cleanText, decodeEntities } from '@/lib/html-extract'
 /** Ordered from most to least specific to pricing, services, and contact information. */
 const SUBPAGE_KEYWORDS = [
   'cennik',
-  'oferta',
-  'uslugi',
-  'wynajem',
-  'kontakt',
   'pricing',
   'prices',
-  'services',
   'rates',
+  'fees',
+  'plans',
+  'packages',
+  'pakiet',
+  'tarifs',
+  'preise',
+  'precios',
+  'prezzi',
+  'oferta',
+  'uslugi',
+  'services',
+  'menu',
+  'wynajem',
+  'kontakt',
   'contact',
 ] as const
 

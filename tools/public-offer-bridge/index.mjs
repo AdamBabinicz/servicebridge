@@ -81,7 +81,7 @@ export function extractOffersFromHtml(html, sourceUrl = '') {
         ? 'km'
         : /(\/\s?h\b|\/\s?hr\b|\/\s?godz|\bgodz|godzin|per\s+(?:hour|hr)\b|\/\s?hour|\bhourly\b|\bhours?\b)/i.test(line)
           ? 'hour'
-          : /(szt\.?|sztuk|\bpcs\b|\bpieces?\b|\/\s?szt|\/\s?(item|room|step|stair|bike|session|visit|project|audit|report)\b|per\s+(item|piece|seat|unit|room|step|stair|bike|service|session|visit|project|audit|report))/i.test(line)
+          : /(szt\.?|sztuk|\bpcs\b|\bpieces?\b|za\s+(sztuk|miejsc|fotel|sof|kanap|element|posadz|imprez|pakiet)|\/\s?szt|\/\s?(item|room|step|stair|bike|session|visit|project|audit|report|event|imprez[aęe]?|package|pakiet|booking)\b|per\s+(item|piece|seat|unit|room|step|stair|bike|service|session|visit|project|audit|report|event|package|booking))/i.test(line)
             ? 'item'
             : null;
     offers.push({ name: name.slice(0, 80), price, currency, unit, sourceUrl, verbatim: line });
