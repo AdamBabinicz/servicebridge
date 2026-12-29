@@ -71,6 +71,7 @@ const UNIT_CODES: Partial<Record<string, OfferUnit>> = {
   H87: 'item',
   C62: 'item',
   EA: 'item',
+  E48: 'item',
 }
 
 const HEADER_MAX_LENGTH = 60
@@ -452,7 +453,16 @@ export function mergeRenderedText(site: SiteExtract, markdown: string): SiteExtr
         : undefined
     return match ? { ...toOfferDraft(offer), unit: match.unit, provenance: match.provenance } : toOfferDraft(offer)
   })
-  const unmatched = renderedOffers.filter((rendered) => !site.offers.some((offer) => isSameOffer(rendered, offer)))
+  const structuredPriceKeys = new Set(
+    enriched
+      .filter((offer) => offer.provenance.locator.key === 'locator.jsonLd')
+      .map((offer) => `${offer.price}|${offer.currency}|${offer.unit}`),
+  )
+  const unmatched = renderedOffers.filter(
+    (rendered) =>
+      !site.offers.some((offer) => isSameOffer(rendered, offer)) &&
+      !structuredPriceKeys.has(`${rendered.price}|${rendered.currency}|${rendered.unit}`),
+  )
 
   const offers = dedupeOffers([...enriched, ...unmatched])
     .slice(0, MAX_MERGED_OFFERS)

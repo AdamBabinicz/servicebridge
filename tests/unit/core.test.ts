@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { UnsafeTargetError, isPrivateIp, parsePublicUrl } from '@/lib/ssrf'
-import { extractSiteFromHtml, inferUnit, mergeSiteExtracts, normalizeCurrency, parseAmount } from '@/lib/html-extract'
+import { extractSiteFromHtml, inferUnit, mergeRenderedText, mergeSiteExtracts, normalizeCurrency, parseAmount } from '@/lib/html-extract'
 import { computeSiteQuote, formatMoney, hasMixedCurrencies, relevance, singleComparableCurrency } from '@/lib/quote'
 import { normalizeApiKey, normalizeOtariEndpoint } from '@/lib/ai-settings'
 import { buildQuoteAuditReport, lineEvidenceHash, sha256Hex } from '@/lib/provenance'
@@ -283,6 +283,41 @@ test('collectStructuredOffers reads priceSpecification price, minPrice, and pric
       ['Upholstery drying', 50, 'PLN', 'item'],
       ['Chair cleaning', 30, 'PLN', 'item'],
       ['Express audit', 250, 'PLN', 'hour'],
+    ],
+  )
+})
+
+test('UNIT_CODES maps E48 to item and mergeRenderedText suppresses duplicate JSON-LD price cards', () => {
+  const ld = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Offer',
+        name: 'Inflatable castles and slides',
+        priceSpecification: { '@type': 'UnitPriceSpecification', minPrice: 800, priceCurrency: 'PLN', unitCode: 'E48' },
+      },
+    ],
+  })
+  const staticSite = extractSiteFromHtml({
+    html: `<html><head><script type="application/ld+json">${ld}</script></head><body><p>Hi</p></body></html>`,
+    sourceUrl: 'https://events.example/',
+    robots: { checked: true, allowed: true, note: { key: 'robots.allowed' } },
+    fetchedAt: '2026-12-29T00:00:00Z',
+  })
+  assert.deepEqual(
+    staticSite.offers.map((o) => [o.name, o.price, o.currency, o.unit]),
+    [['Inflatable castles and slides', 800, 'PLN', 'item']],
+  )
+
+  const merged = mergeRenderedText(
+    staticSite,
+    '## Inflatables\nCena: 800 zł / impreza\n## Kids animations\nCena: 350 zł / godzina',
+  )
+  assert.deepEqual(
+    merged.offers.map((o) => [o.name, o.price, o.currency, o.unit, o.provenance.locator.key]),
+    [
+      ['Inflatable castles and slides', 800, 'PLN', 'item', 'locator.jsonLd'],
+      ['Kids animations', 350, 'PLN', 'hour', 'locator.renderedLine'],
     ],
   )
 })
