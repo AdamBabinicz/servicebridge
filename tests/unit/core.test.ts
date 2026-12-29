@@ -248,3 +248,41 @@ test('dedupePhones merges local and international variants across single and mer
   const merged = mergeSiteExtracts(landing, [subpage])
   assert.deepEqual(merged.contacts.phones, ['+48 531 890 827', '+44 20 7946 0958', '+49531890827'])
 })
+
+test('collectStructuredOffers reads priceSpecification price, minPrice, and priceCurrency and suppresses duplicate text cards', () => {
+  const ld = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Offer',
+        itemOffered: { '@type': 'Service', name: 'Carpet washing' },
+        priceSpecification: { '@type': 'UnitPriceSpecification', minPrice: 28, maxPrice: 40, priceCurrency: 'PLN', unitCode: 'MTK' },
+      },
+      {
+        '@type': 'Offer',
+        name: 'Upholstery drying',
+        priceSpecification: { '@type': 'UnitPriceSpecification', price: 50, priceCurrency: 'PLN', unitCode: 'C62' },
+      },
+      {
+        '@type': 'Offer',
+        name: 'Chair cleaning',
+        priceSpecification: { '@type': 'UnitPriceSpecification', maxPrice: 30, priceCurrency: 'PLN', unitText: 'szt.' },
+      },
+    ],
+  })
+  const site = extractSiteFromHtml({
+    html: `<html><head><script type="application/ld+json">${ld}</script></head><body><p>Color refresh: od 28 zł/m²</p><p>Express audit: 250 zł / godz.</p></body></html>`,
+    sourceUrl: 'https://catalog.example/',
+    robots: { checked: true, allowed: true, note: { key: 'robots.allowed' } },
+    fetchedAt: '2026-12-29T00:00:00Z',
+  })
+  assert.deepEqual(
+    site.offers.map((o) => [o.name, o.price, o.currency, o.unit]),
+    [
+      ['Carpet washing', 28, 'PLN', 'm2'],
+      ['Upholstery drying', 50, 'PLN', 'item'],
+      ['Chair cleaning', 30, 'PLN', 'item'],
+      ['Express audit', 250, 'PLN', 'hour'],
+    ],
+  )
+})

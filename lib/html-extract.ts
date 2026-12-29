@@ -98,10 +98,11 @@ export function extractSiteFromHtml({ html, sourceUrl, robots, fetchedAt }: Extr
     warnings.push(message('warning.clientRendered'))
   }
 
-  const offers = [
-    ...collectStructuredOffers(structured, sourceUrl),
-    ...collectTextOffers(visibleLines, sourceUrl, (line) => message('locator.textLine', { line })),
-  ]
+  const structuredOffers = collectStructuredOffers(structured, sourceUrl)
+  const structuredPriceKeys = new Set(structuredOffers.map((offer) => `${offer.price}|${offer.currency}|${offer.unit}`))
+  const textOffers = collectTextOffers(visibleLines, sourceUrl, (line) => message('locator.textLine', { line }))
+    .filter((offer) => !structuredPriceKeys.has(`${offer.price}|${offer.currency}|${offer.unit}`))
+  const offers = [...structuredOffers, ...textOffers]
   const uniqueOffers = dedupeOffers(offers).slice(0, 60).map((offer, index) => ({
     ...offer,
     id: `O${index + 1}`,
@@ -307,7 +308,14 @@ function collectStructuredOffers(documents: unknown[], sourceUrl: string): Omit<
   walk(documents, (node) => {
     if (!isOfferNode(node)) return
 
-    const price = parseAmount(scalar(node.price) || scalar(node.lowPrice))
+    const spec = firstRecord(node.priceSpecification)
+    const price = parseAmount(
+      scalar(node.price) ||
+        scalar(node.lowPrice) ||
+        scalar(spec.price) ||
+        scalar(spec.minPrice) ||
+        scalar(spec.maxPrice),
+    )
     if (price === null) return
 
     const item = node.itemOffered && typeof node.itemOffered === 'object'
@@ -315,7 +323,6 @@ function collectStructuredOffers(documents: unknown[], sourceUrl: string): Omit<
       : {}
     const name = cleanText(scalar(item.name) || scalar(node.name))
     const description = cleanText(scalar(item.description) || scalar(node.description))
-    const spec = firstRecord(node.priceSpecification)
     const unitCode = scalar(node.unitCode) || scalar(spec.unitCode)
     const unitText = scalar(node.unitText) || scalar(spec.unitText)
     const unit = UNIT_CODES[unitCode.trim().toUpperCase()] ?? inferUnit([unitText, name, description].join(' '))
@@ -323,7 +330,7 @@ function collectStructuredOffers(documents: unknown[], sourceUrl: string): Omit<
     offers.push({
       name,
       price,
-      currency: normalizeCurrency(scalar(node.priceCurrency)),
+      currency: normalizeCurrency(scalar(node.priceCurrency) || scalar(spec.priceCurrency)),
       unit,
       provenance: {
         sourceUrl,
