@@ -148,7 +148,7 @@ export function mergeSiteExtracts(landing: SiteExtract, subpages: SiteExtract[])
 
   const contacts: SiteContacts = {
     emails: unique(sites.flatMap((site) => site.contacts.emails)).slice(0, MAX_MERGED_EMAILS),
-    phones: unique(sites.flatMap((site) => site.contacts.phones)).slice(0, MAX_MERGED_PHONES),
+    phones: dedupePhones(sites.flatMap((site) => site.contacts.phones), MAX_MERGED_PHONES),
     links: unique(sites.flatMap((site) => site.contacts.links)).slice(0, MAX_LINKS),
   }
 
@@ -560,7 +560,7 @@ function collectContacts(
     for (const match of source.matchAll(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g)) {
       emails.add(match[0])
     }
-    for (const match of source.matchAll(/\+\d{9,15}|(?:\(\d{3}\)\s*|\b\d{3}[\s.-])\d{3}[\s.-]\d{4}\b|\b\d{3}[\s-]\d{3}[\s-]\d{3}\b|\b\d{9}\b/g)) {
+    for (const match of source.matchAll(/(?<!\w)\+\d(?:[ ()-]{0,2}\d){8,14}(?!\d)|(?:\(\d{3}\)\s*|\b\d{3}[\s.-])\d{3}[\s.-]\d{4}\b|\b\d{3}[\s-]\d{3}[\s-]\d{3}\b|\b\d{9}\b/g)) {
       phones.add(match[0])
     }
   }
@@ -572,18 +572,40 @@ function collectContacts(
   }
 }
 
-function dedupePhones(values: Iterable<string>): string[] {
-  const byDigits = new Map<string, string>()
+type PhoneEntry = { value: string; canonical: string; international: boolean }
+
+function phoneScore(entry: PhoneEntry): number {
+  const intlScore = entry.value.startsWith('+') ? 2 : entry.international ? 1 : 0
+  const formattedScore = /[\s()-]/.test(entry.value) ? 1 : 0
+  return intlScore * 10 + formattedScore
+}
+
+function isSamePhone(a: PhoneEntry, b: PhoneEntry): boolean {
+  if (a.canonical === b.canonical) return true
+  if (a.international === b.international) return false
+  const intl = a.international ? a : b
+  const local = (a.international ? b : a).canonical.replace(/^0(?=\d{6,})/, '')
+  const prefixLen = intl.canonical.length - local.length
+  return local.length >= 7 && prefixLen >= 1 && prefixLen <= 3 && intl.canonical.endsWith(local)
+}
+
+function dedupePhones(values: Iterable<string>, max = MAX_MERGED_PHONES): string[] {
+  const entries: PhoneEntry[] = []
   for (const raw of values) {
-    const cleaned = raw.replace(/^\/+/, '').trim()
-    const digits = cleaned.replace(/\D/g, '')
-    if (digits.length < 7) continue
-    const existing = byDigits.get(digits)
-    if (!existing || (!/[+\s()-]/.test(existing) && /[+\s()-]/.test(cleaned))) {
-      byDigits.set(digits, cleaned)
+    const value = raw.replace(/^\/+/, '').trim()
+    const digits = value.replace(/\D/g, '')
+    const international = /^(?:\+|00)/.test(value)
+    const canonical = value.startsWith('00') ? digits.slice(2) : digits
+    if (canonical.length < 7) continue
+    const candidate: PhoneEntry = { value, canonical, international }
+    const existingIndex = entries.findIndex((entry) => isSamePhone(entry, candidate))
+    if (existingIndex === -1) {
+      entries.push(candidate)
+    } else if (phoneScore(candidate) > phoneScore(entries[existingIndex])) {
+      entries[existingIndex] = candidate
     }
   }
-  return [...byDigits.values()].slice(0, 10)
+  return entries.map((entry) => entry.value).slice(0, max)
 }
 
 function isPlausibleEmail(value: string): boolean {

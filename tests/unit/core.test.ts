@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { UnsafeTargetError, isPrivateIp, parsePublicUrl } from '@/lib/ssrf'
-import { extractSiteFromHtml, inferUnit, normalizeCurrency, parseAmount } from '@/lib/html-extract'
+import { extractSiteFromHtml, inferUnit, mergeSiteExtracts, normalizeCurrency, parseAmount } from '@/lib/html-extract'
 import { computeSiteQuote, formatMoney, hasMixedCurrencies, relevance, singleComparableCurrency } from '@/lib/quote'
 import { normalizeApiKey, normalizeOtariEndpoint } from '@/lib/ai-settings'
 import { buildQuoteAuditReport, lineEvidenceHash, sha256Hex } from '@/lib/provenance'
@@ -227,4 +227,24 @@ test('selectSubpageUrls discovers international pricing and service pages', () =
   assert.ok(found.includes('/tarifs'))
   assert.ok(found.includes('/preise'))
   assert.ok(!found.includes('/blog'))
+})
+
+test('dedupePhones merges local and international variants across single and merged pages', () => {
+  const landing = extractSiteFromHtml({
+    html: '<html><body><a href="tel:+48531890827">Call</a><p>531 890 827</p><a href="tel:020 7946 0958">UK</a><p>+44 20 7946 0958</p><p>+49531890827</p></body></html>',
+    sourceUrl: 'https://phones.example/',
+    robots: { checked: true, allowed: true, note: { key: 'robots.allowed' } },
+    fetchedAt: '2026-12-29T00:00:00Z',
+  })
+  assert.deepEqual(landing.contacts.phones, ['+48531890827', '+44 20 7946 0958', '+49531890827'])
+
+  const subpage = extractSiteFromHtml({
+    html: '<html><body><a href="tel:+48 531 890 827">Call</a><a href="tel:0048531890827">Intl</a></body></html>',
+    sourceUrl: 'https://phones.example/contact',
+    robots: { checked: true, allowed: true, note: { key: 'robots.allowed' } },
+    fetchedAt: '2026-12-29T00:00:00Z',
+  })
+  assert.deepEqual(subpage.contacts.phones, ['+48 531 890 827'])
+  const merged = mergeSiteExtracts(landing, [subpage])
+  assert.deepEqual(merged.contacts.phones, ['+48 531 890 827', '+44 20 7946 0958', '+49531890827'])
 })

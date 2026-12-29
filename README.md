@@ -48,7 +48,7 @@ Universal, consent-first Open Agentic Web service broker (MVP Profile 0.3). Turn
 - Live HTTPS app: https://servicebridge-zeta.vercel.app
 - Open Agentic Web directory PR: https://github.com/cognizant-ai-labs/agentic-web/pull/182
 - Community CLI example: node tools/public-offer-bridge/index.mjs https://miraclecleancolorado.com/pricing/
-- 14 zero-dependency Node unit tests (`ssrf`, `html-extract`, `quote`, `provenance`, `ai-settings`, `i18n`): pnpm test:unit
+- 15 zero-dependency Node unit tests (`ssrf`, `html-extract`, `quote`, `provenance`, `ai-settings`, `i18n`): pnpm test:unit
 - Typecheck, lint, unit tests, build & 16 Playwright E2E tests: pnpm exec tsc --noEmit && pnpm lint && pnpm test:unit && pnpm build && pnpm test:e2e
 - Test directly against production: BASE_URL=https://servicebridge-zeta.vercel.app pnpm test:e2e
 
