@@ -90,7 +90,8 @@ export function extractSiteFromHtml({ html, sourceUrl, robots, fetchedAt }: Extr
   const description = cleanText(readMetaDescription(html))
   const structured = readStructuredData(html)
   const jsonLdName = findFirstString(structured, 'name')
-  const businessName = cleanText(jsonLdName || title.split(/\s[-|–]\s/)[0] || sourceUrl).replace(/[\s:|–—-]+$/u, '').trim()
+  const fallbackTitle = cleanText(title.split(/\s[-|–]\s/)[0]).replace(/[\s:|–—-]+$/u, '').trim()
+  const businessName = jsonLdName ? cleanText(jsonLdName) : (fallbackTitle || sourceUrl)
 
   const visibleLines = htmlToLines(stripNonContent(html))
   if (visibleLines.length < 3) {

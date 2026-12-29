@@ -209,6 +209,16 @@ test('extract handles event/impreza units, trims trailing title punctuation, and
   assert.deepEqual(site.contacts.links, ['https://studio.example/contact'])
 })
 
+test('businessName preserves verbatim JSON-LD name while trimming <title> fallback punctuation', () => {
+  const site = extractSiteFromHtml({
+    html: '<html><head><title>Fallback Name:</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"LocalBusiness","name":"Exact Brand:"}</script></head><body><p>Service: $100 per item</p></body></html>',
+    sourceUrl: 'https://brand.example/',
+    robots: { checked: true, allowed: true, note: { key: 'robots.allowed' } },
+    fetchedAt: '2026-12-29T00:00:00Z',
+  })
+  assert.equal(site.businessName, 'Exact Brand:')
+})
+
 test('selectSubpageUrls discovers international pricing and service pages', () => {
   const html = '<nav><a href="/plans">Plans</a><a href="/preise">Preise</a><a href="/tarifs">Tarifs</a><a href="/packages">Packages</a><a href="/blog">Blog</a></nav>'
   const found = selectSubpageUrls(html, new URL('https://global.example/'), 4).map((u) => u.pathname)
