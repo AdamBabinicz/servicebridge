@@ -2,10 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { UnsafeTargetError, isPrivateIp, parsePublicUrl } from '@/lib/ssrf'
-import { extractSiteFromHtml, normalizeCurrency, parseAmount } from '@/lib/html-extract'
-import { computeSiteQuote, formatMoney, relevance } from '@/lib/quote'
+import { extractSiteFromHtml, inferUnit, normalizeCurrency, parseAmount } from '@/lib/html-extract'
+import { computeSiteQuote, formatMoney, hasMixedCurrencies, relevance, singleComparableCurrency } from '@/lib/quote'
 import { normalizeApiKey, normalizeOtariEndpoint } from '@/lib/ai-settings'
 import { buildQuoteAuditReport, lineEvidenceHash, sha256Hex } from '@/lib/provenance'
+import { PARTNER_REQUEST_PREVIEW_LIMIT, buildLocalizationPrompt } from '@/lib/runtime-peer'
+import { isPathAllowed } from '@/lib/robots'
 import { createTranslator, preventPolishOrphans } from '@/src/i18n/translate'
 import { en } from '@/src/i18n/en'
 import { pl } from '@/src/i18n/pl'
@@ -90,4 +92,102 @@ test('i18n keeps en/pl keys 1:1 and binds Polish typographic orphans without mut
   assert.equal(plain.t('request.analyze').includes('\u00a0'), false)
   const ui = createTranslator('pl')
   assert.equal(ui.t('request.analyze'), 'Analizuj i\u00a0wyceń (bez klucza)')
+})
+
+test('consent prompt keeps actual brief content inside the 140-char preview for EN and PL', () => {
+  const brief = 'Comparison for: Technical audit\n\nHarborline Digital Services: Total $360.00\n- Technical audit: 2 items'
+  for (const lang of ['en', 'pl'] as const) {
+    const prompt = buildLocalizationPrompt(brief, lang)
+    const preview = prompt.slice(0, PARTNER_REQUEST_PREVIEW_LIMIT)
+    assert.ok(preview.length <= PARTNER_REQUEST_PREVIEW_LIMIT)
+    assert.ok(preview.includes('Technical audit'), `preview missing brief subject (${lang}): ${preview}`)
+    assert.ok(preview.includes('Harborline'), `preview missing vendor (${lang}): ${preview}`)
+  }
+})
+
+test('provenance hash and audit report preserve subpage sourceUrl and locator', () => {
+  const landingUrl = 'https://vendor.example/'
+  const subpageUrl = 'https://vendor.example/pricing'
+  const subpage = extractSiteFromHtml({
+    html: '<html><body><p>Architecture review: $150 per hour</p></body></html>',
+    sourceUrl: subpageUrl,
+    robots: { checked: true, allowed: true, note: { key: 'robots.allowed' } },
+    fetchedAt: '2026-12-29T00:00:00Z',
+  })
+  const merged = { ...subpage, sourceUrl: landingUrl }
+  const quote = computeSiteQuote({
+    siteKey: 's1',
+    offers: merged.offers,
+    params: { primary: { quantity: 2 }, secondary: { quantity: 0 } },
+    matches: {},
+    requestText: 'Architecture review',
+  })
+  const hashWithLandingFallback = lineEvidenceHash(quote.lines[0], landingUrl)
+  const hashWithSubpage = lineEvidenceHash(quote.lines[0], subpageUrl)
+  assert.equal(hashWithLandingFallback, hashWithSubpage)
+
+  const report = buildQuoteAuditReport({
+    sites: [{ siteKey: 's1', extract: merged }],
+    quoteBySite: new Map([['s1', quote]]),
+    params: { primary: { quantity: 2 }, secondary: { quantity: 0 } },
+    requestText: 'Architecture review',
+  })
+  assert.equal(report.quotes[0].sourceUrl, landingUrl)
+  assert.equal(report.quotes[0].lines[0].sourceUrl, subpageUrl)
+  assert.equal(report.quotes[0].lines[0].evidenceSha256, hashWithSubpage)
+  assert.ok(report.quotes[0].lines[0].locator.key.startsWith('locator.'))
+})
+
+test('inferUnit avoids false m2 positives while recognizing global square-meter formats', () => {
+  assert.equal(inferUnit('Konfiguracja parametru: 100 PLN'), 'unspecified')
+  assert.equal(inferUnit('Metr bieżący listwy: 40 PLN'), 'unspecified')
+  assert.equal(inferUnit('Metric audit: $200 per item'), 'item')
+  assert.equal(inferUnit('Cleaning room2: $50'), 'unspecified')
+
+  assert.equal(inferUnit('Pranie dywanu: 25 zł / m²'), 'm2')
+  assert.equal(inferUnit('Carpet: 30 EUR / m2'), 'm2')
+  assert.equal(inferUnit('Flooring: 15 PLN / m.kw.'), 'm2')
+  assert.equal(inferUnit('Tile: $12 per sq m'), 'm2')
+  assert.equal(inferUnit('Cleaning: 40 zł za metr kwadratowy'), 'm2')
+})
+
+test('relevance handles 3-char keywords safely, excludes stopwords, and blocks false prefix matches', () => {
+  assert.equal(relevance('car wash', 'Car detailing'), 1)
+  assert.equal(relevance('car wash', 'Carpet cleaning'), 0)
+  assert.equal(relevance('spa day', 'Full spa package'), 1)
+  assert.equal(relevance('the and for dla oraz', 'Audit for the team'), 0)
+})
+
+test('singleComparableCurrency and hasMixedCurrencies prevent cross-currency numeric ranking', () => {
+  const mk = (siteKey: string, totals: Record<string, number>) => ({ siteKey, lines: [], missing: [], totals })
+  assert.equal(singleComparableCurrency([mk('a', { USD: 100 }), mk('b', { USD: 200 })]), 'USD')
+  assert.equal(hasMixedCurrencies([mk('a', { USD: 100 }), mk('b', { USD: 200 })]), false)
+  assert.equal(singleComparableCurrency([mk('a', { EUR: 100 }), mk('b', { PLN: 200 })]), null)
+  assert.equal(hasMixedCurrencies([mk('a', { EUR: 100 }), mk('b', { PLN: 200 })]), true)
+  assert.equal(singleComparableCurrency([mk('a', { GBP: 100, CHF: 200 })]), null)
+  assert.equal(hasMixedCurrencies([mk('a', { GBP: 100, CHF: 200 })]), true)
+  assert.equal(singleComparableCurrency([]), null)
+  assert.equal(hasMixedCurrencies([]), false)
+})
+
+test('robots isPathAllowed applies longest match, wildcard end-anchor, and specific bot override', () => {
+  const rules = [
+    'User-agent: *',
+    'Disallow: /admin',
+    'Allow: /admin/public',
+    'Disallow: /*.pdf$',
+    '',
+    'User-agent: ServiceBridgeBot',
+    'Allow: /pricing',
+    'Disallow: /private',
+  ].join('\n')
+  assert.equal(isPathAllowed(rules, '/pricing'), true)
+  assert.equal(isPathAllowed(rules, '/private/rates'), false)
+  assert.equal(isPathAllowed(rules, '/admin/secret'), true)
+
+  const genericOnly = ['User-agent: *', 'Disallow: /admin', 'Allow: /admin/public', 'Disallow: /*.pdf$'].join('\n')
+  assert.equal(isPathAllowed(genericOnly, '/admin/secret'), false)
+  assert.equal(isPathAllowed(genericOnly, '/admin/public/list'), true)
+  assert.equal(isPathAllowed(genericOnly, '/files/rates.pdf'), false)
+  assert.equal(isPathAllowed(genericOnly, '/files/rates.pdf/view'), true)
 })

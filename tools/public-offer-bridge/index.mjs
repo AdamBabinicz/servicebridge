@@ -75,7 +75,7 @@ export function extractOffersFromHtml(html, sourceUrl = '') {
       const prev = lines[i - 1] && lines[i - 1].length <= 80 && !suffixRe.test(lines[i - 1]) && !prefixRe.test(lines[i - 1]) ? lines[i - 1] : '';
       name = prev || line;
     }
-    const unit = /(m²|m2|mkw|\/\s?m\b|per\s+m\b)/i.test(line)
+    const unit = /((?<![a-zA-Z\p{L}])(?:m²|m2|mkw|m\.\s?kw\.?)|\bsq\.?\s*(?:m|met(?:er|re)s?)\b|\bsquare\s+met(?:er|re)s?\b|\bmetr(?:a|y|ów|ow)?\s*(?:kw\.?|kwadratow\w*))/iu.test(line)
       ? 'm2'
       : /(\bkm\b|\/\s?km\b|per\s+km\b)/i.test(line)
         ? 'km'

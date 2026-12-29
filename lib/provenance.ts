@@ -1,5 +1,6 @@
 import type { SiteInput } from '@/lib/agent-network'
 import type { QuoteLine, QuoteParams, SiteQuote } from '@/lib/quote'
+import type { Message } from '@/src/i18n/message'
 
 const SHA256_K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -95,8 +96,12 @@ export function canonicalLineEvidence(line: QuoteLine, sourceUrl: string): strin
   })
 }
 
-export function lineEvidenceHash(line: QuoteLine, sourceUrl: string): string {
-  return sha256Hex(canonicalLineEvidence(line, sourceUrl))
+export function resolveLineSourceUrl(line: QuoteLine, fallbackSourceUrl: string): string {
+  return line.provenance.sourceUrl || fallbackSourceUrl
+}
+
+export function lineEvidenceHash(line: QuoteLine, fallbackSourceUrl: string): string {
+  return sha256Hex(canonicalLineEvidence(line, resolveLineSourceUrl(line, fallbackSourceUrl)))
 }
 
 export type QuoteAuditReport = {
@@ -120,6 +125,8 @@ export type QuoteAuditReport = {
       quantity: number
       subtotal: number
       comparable: boolean
+      sourceUrl: string
+      locator: Message
       verbatim: string
       evidenceSha256: string
     }>
@@ -161,6 +168,8 @@ export function buildQuoteAuditReport({
         quantity: line.quantity,
         subtotal: line.subtotal,
         comparable: line.comparable,
+        sourceUrl: resolveLineSourceUrl(line, site.extract.sourceUrl),
+        locator: line.provenance.locator,
         verbatim: line.provenance.verbatim,
         evidenceSha256: lineEvidenceHash(line, site.extract.sourceUrl),
       })),

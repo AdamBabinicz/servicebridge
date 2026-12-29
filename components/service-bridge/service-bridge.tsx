@@ -17,7 +17,7 @@ declare global {
     __serviceBridgeActions?: {
       getState: () => Record<string, unknown>
       analyzeUrl: (url: string) => Promise<Record<string, unknown>>
-      updateRequest: (args: { request?: string; primaryQuantity?: number; secondaryQuantity?: number; carpetAreaM2?: number; upholsteryItems?: number }) => Record<string, unknown>
+      updateRequest: (args: { request?: string; primaryQuantity?: number; secondaryQuantity?: number }) => Record<string, unknown>
     }
   }
 }
@@ -49,26 +49,24 @@ export function ServiceBridge() {
           quotes: wb.quotes,
         }
       },
-      analyzeUrl: async (url: string) => {
-        const wb = workbenchRef.current
-        wb.addUrl(url)
-        await wb.analyze()
-        return { ok: true, queuedUrl: url }
-      },
+      analyzeUrl: async (url: string) => workbenchRef.current.analyzeUrlDirect(url),
       updateRequest: (args) => {
         const wb = workbenchRef.current
+        let nextRequest = wb.request
         if (typeof args.request === 'string' && args.request.trim()) {
-          wb.setRequest(args.request.trim())
+          nextRequest = args.request.trim()
+          wb.setRequest(nextRequest)
         }
-        const primary = args.primaryQuantity ?? args.carpetAreaM2
-        const secondary = args.secondaryQuantity ?? args.upholsteryItems
-        if (typeof primary === 'number' && primary >= 0) {
-          wb.updateParams(LINE_IDS[0], { quantity: primary })
+        const nextParams = { ...wb.params }
+        if (typeof args.primaryQuantity === 'number' && Number.isFinite(args.primaryQuantity) && args.primaryQuantity >= 0) {
+          nextParams[LINE_IDS[0]] = { ...nextParams[LINE_IDS[0]], quantity: args.primaryQuantity }
+          wb.updateParams(LINE_IDS[0], { quantity: args.primaryQuantity })
         }
-        if (typeof secondary === 'number' && secondary >= 0) {
-          wb.updateParams(LINE_IDS[1], { quantity: secondary })
+        if (typeof args.secondaryQuantity === 'number' && Number.isFinite(args.secondaryQuantity) && args.secondaryQuantity >= 0) {
+          nextParams[LINE_IDS[1]] = { ...nextParams[LINE_IDS[1]], quantity: args.secondaryQuantity }
+          wb.updateParams(LINE_IDS[1], { quantity: args.secondaryQuantity })
         }
-        return { ok: true, request: wb.request, params: wb.params }
+        return { ok: true, request: nextRequest, params: nextParams }
       },
     }
     return () => {

@@ -8,10 +8,14 @@ const hitsByKey = new Map<string, number[]>()
  * In-memory fixed-window limiter. It protects a single server instance from runaway
  * fetch loops; serverless deployments with many instances need a shared store instead.
  */
-export function consumeRateLimit(key: string, now = Date.now()): { allowed: boolean; retryAfterSeconds: number } {
+export function consumeRateLimit(
+  key: string,
+  now = Date.now(),
+  maxRequests = MAX_REQUESTS_PER_WINDOW,
+): { allowed: boolean; retryAfterSeconds: number } {
   const recent = (hitsByKey.get(key) ?? []).filter((timestamp) => now - timestamp < WINDOW_MS)
 
-  if (recent.length >= MAX_REQUESTS_PER_WINDOW) {
+  if (recent.length >= maxRequests) {
     hitsByKey.set(key, recent)
     const retryAfterMs = recent[0] + WINDOW_MS - now
     return { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil(retryAfterMs / 1000)) }

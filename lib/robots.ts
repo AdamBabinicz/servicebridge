@@ -1,9 +1,9 @@
-import { fetchPublic } from '@/lib/public-fetch'
+import { fetchPublic, USER_AGENT } from '@/lib/public-fetch'
 import { UnsafeTargetError } from '@/lib/ssrf'
 import type { RobotsDecision } from '@/lib/types'
 import { message } from '@/src/i18n/message'
 
-const PRODUCT_TOKEN = 'servicebridge'
+const PRODUCT_TOKEN = USER_AGENT.split('/')[0].toLowerCase()
 
 type RobotsRule = { allow: boolean; pattern: string }
 type RobotsGroup = { agents: string[]; rules: RobotsRule[] }
@@ -43,7 +43,7 @@ export async function checkRobots(pageUrl: URL): Promise<RobotsDecision> {
 export function isPathAllowed(robotsText: string, path: string): boolean {
   const groups = parseRobots(robotsText)
   const specific = groups.filter((group) =>
-    group.agents.some((agent) => agent !== '*' && PRODUCT_TOKEN.includes(agent)),
+    group.agents.some((agent) => agent.length > 0 && agent !== '*' && PRODUCT_TOKEN.includes(agent)),
   )
   const applicable = specific.length > 0 ? specific : groups.filter((group) => group.agents.includes('*'))
 

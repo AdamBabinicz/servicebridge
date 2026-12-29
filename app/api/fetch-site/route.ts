@@ -20,6 +20,13 @@ const EXTRACTABLE_TYPE = /text\/html|application\/xhtml\+xml|text\/plain/i
 
 type ParsedRequest = { kind: 'url'; url: string } | { kind: 'html'; html: string; label: string }
 
+class RobotsDisallowedError extends Error {
+  constructor(readonly decision: RobotsDecision) {
+    super('Blocked by robots.txt')
+    this.name = 'RobotsDisallowedError'
+  }
+}
+
 type FailureOptions = {
   robots?: RobotsDecision
   detail?: Record<string, string | number>
@@ -28,18 +35,26 @@ type FailureOptions = {
 
 export async function POST(request: Request): Promise<Response> {
   const clientKey = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'anonymous'
-  const limit = consumeRateLimit(clientKey)
-  if (!limit.allowed) {
-    return failure(429, 'rate_limited', { headers: { 'retry-after': String(limit.retryAfterSeconds) } })
-  }
-
   const parsed = await parseBody(request)
   if (!parsed) {
+    const limit = consumeRateLimit(`invalid:${clientKey}`, Date.now(), 60)
+    if (!limit.allowed) {
+      return failure(429, 'rate_limited', { headers: { 'retry-after': String(limit.retryAfterSeconds) } })
+    }
     return failure(400, 'invalid_body')
   }
 
   if (parsed.kind === 'html') {
+    const limit = consumeRateLimit(`html:${clientKey}`, Date.now(), 120)
+    if (!limit.allowed) {
+      return failure(429, 'rate_limited', { headers: { 'retry-after': String(limit.retryAfterSeconds) } })
+    }
     return analysePastedHtml(parsed.html, parsed.label)
+  }
+
+  const limit = consumeRateLimit(`url:${clientKey}`)
+  if (!limit.allowed) {
+    return failure(429, 'rate_limited', { headers: { 'retry-after': String(limit.retryAfterSeconds) } })
   }
   return analyseUrl(parsed.url)
 }
@@ -58,18 +73,20 @@ async function analyseUrl(rawUrl: string): Promise<Response> {
       return failure(403, 'robots_disallowed', { robots })
     }
 
+    const checkedOrigins = new Set<string>([startUrl.origin])
     const page = await fetchPublic(startUrl, {
       timeoutMs: PAGE_TIMEOUT_MS,
       maxBytes: MAX_PAGE_BYTES,
       accept: PAGE_ACCEPT,
+      onRedirect: async (nextUrl) => {
+        if (checkedOrigins.has(nextUrl.origin)) return
+        checkedOrigins.add(nextUrl.origin)
+        const hopRobots = await checkRobots(nextUrl)
+        if (!hopRobots.allowed) {
+          throw new RobotsDisallowedError(hopRobots)
+        }
+      },
     })
-
-    if (page.finalUrl.origin !== startUrl.origin) {
-      const redirectRobots = await checkRobots(page.finalUrl)
-      if (!redirectRobots.allowed) {
-        return failure(403, 'robots_disallowed', { robots: redirectRobots })
-      }
-    }
 
     if (page.status >= 400) {
       return failure(502, 'upstream_error', { robots, detail: { status: page.status } })
@@ -92,6 +109,9 @@ async function analyseUrl(rawUrl: string): Promise<Response> {
     const site = mergeSiteExtracts(landing, subpages)
     return NextResponse.json({ ok: true, site } satisfies FetchSiteResponse)
   } catch (error) {
+    if (error instanceof RobotsDisallowedError) {
+      return failure(403, 'robots_disallowed', { robots: error.decision })
+    }
     return fetchFailure(error, startUrl)
   }
 }

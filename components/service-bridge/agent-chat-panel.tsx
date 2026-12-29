@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { isByokConfigured, normalizeAiSettings, type AiSettings } from '@/lib/ai-settings'
+import { PARTNER_REQUEST_PREVIEW_LIMIT } from '@/lib/runtime-peer'
 import { useLocale } from '@/src/i18n/locale-provider'
 
 type ConsentInfo = {
@@ -41,7 +42,6 @@ type PendingConsent = {
   resolve: (decision: 'allow' | 'decline') => void
 }
 
-const PREVIEW_LIMIT = 140
 
 export function AgentChatPanel({ settings }: { settings: AiSettings }) {
   const { t } = useLocale()
@@ -167,7 +167,7 @@ export function AgentChatPanel({ settings }: { settings: AiSettings }) {
             <div className='flex flex-col gap-1'>
               <p className='text-xs text-muted-foreground'>{t('agentChat.consentPreview')}</p>
               <pre className='overflow-x-auto rounded bg-background p-2 font-mono text-xs whitespace-pre-wrap break-all'>
-                {pendingConsent.info.requestText.slice(0, PREVIEW_LIMIT)}
+                {pendingConsent.info.requestText.slice(0, PARTNER_REQUEST_PREVIEW_LIMIT)}
               </pre>
             </div>
           ) : null}

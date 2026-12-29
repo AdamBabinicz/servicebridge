@@ -83,6 +83,7 @@ export const pl: Record<TranslationKey, string> = {
   'quotes.colLines': 'Dopasowane pozycje',
   'quotes.colMissing': 'Brak oferty',
   'quotes.none': 'Brak',
+  'quotes.mixedCurrencies': 'Wyceny używają różnych walut, więc nie zastosowano przeliczania ani rankingu międzywalutowego. Zachowano kolejność źródeł.',
   'quotes.copyAudit': 'Kopiuj audyt JSON',
   'quotes.downloadAudit': 'Pobierz audyt JSON',
 
@@ -129,6 +130,7 @@ export const pl: Record<TranslationKey, string> = {
   'inquiry.title': 'Przygotuj zapytanie do: {business}',
   'inquiry.description':
     'Sprawdź wiadomość i potwierdź ją, zanim cokolwiek opuści tę przeglądarkę. ServiceBridge nigdy nie wysyła jej za Ciebie.',
+  'inquiry.recipient': 'Adres e-mail odbiorcy',
   'inquiry.noEmail':
     'Na tej stronie nie znaleziono adresu e-mail. Skopiuj wiadomość i użyj formularza kontaktowego firmy.',
   'inquiry.includePrivate': 'Dołącz mój kontekst prywatny do wiadomości',

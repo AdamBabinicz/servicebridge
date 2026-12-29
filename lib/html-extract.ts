@@ -57,7 +57,7 @@ function matchPrice(line: string): { amountRaw: string; currencyRaw: string; ind
 const EXCERPT_PATTERN =
   /(zł|pln|eur|€|usd|\$|gbp|£|chf|cad|aud|jpy|¥|sek|nok|dkk|czk|audit|consult|rate|fee|hour|session|project|service|quote|estimate|tarif|preis|dywan|wykład|wyklad|tapic|sof|kanap|narożn|narozn|mebl|kostk|płyt|plyt|pranie|czyszcz|carpet|rug|upholster|sofa|cleaning|price|room|tune|cena|ceny|m²|m2)/i
 
-const UNIT_M2 = /(m²|m2|mkw|m\.\s?kw|\/\s?m\b|za\s+m\b|per\s+m\b|metr)/i
+const UNIT_M2 = /((?<![a-zA-Z\p{L}])(?:m²|m2|mkw|m\.\s?kw\.?)|\bsq\.?\s*(?:m|met(?:er|re)s?)\b|\bsquare\s+met(?:er|re)s?\b|\bmetr(?:a|y|ów|ow)?\s*(?:kw\.?|kwadratow\w*))/iu
 const UNIT_KM = /(\bkm\b|\/\s?km\b|za\s+km\b|per\s+km\b|kilometr)/i
 const UNIT_HOUR = /(\/\s?h\b|\/\s?hr\b|\/\s?godz|za\s+godz|\bgodz|godzin|per\s+(?:hour|hr)\b|\/\s?hour|\bhourly\b|\bhours?\b)/i
 const UNIT_ITEM =

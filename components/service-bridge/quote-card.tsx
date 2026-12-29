@@ -57,14 +57,18 @@ export function QuoteCard({
           <h3 id={headingId} className="text-base font-semibold break-words">
             {extract.businessName}
           </h3>
-          <a
-            href={extract.sourceUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-sm break-all text-primary underline underline-offset-4"
-          >
-            {extract.sourceUrl}
-          </a>
+          {isHttpUrl(extract.sourceUrl) ? (
+            <a
+              href={extract.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm break-all text-primary underline underline-offset-4"
+            >
+              {extract.sourceUrl}
+            </a>
+          ) : (
+            <p className="text-sm break-all text-muted-foreground">{extract.sourceUrl}</p>
+          )}
           {extract.renderedFallback ? <Badge variant="secondary">{t('extraction.renderedBadge')}</Badge> : null}
         </div>
         <RobotsBadge robots={extract.robots} />
@@ -150,6 +154,16 @@ export function QuoteCard({
                 <details className="text-xs">
                   <summary className="cursor-pointer text-primary">{t('quoteCard.provenance')}</summary>
                   <p className="mt-2 text-muted-foreground">{translateMessage(t, line.provenance.locator)}</p>
+                  {line.provenance.sourceUrl && line.provenance.sourceUrl !== extract.sourceUrl && isHttpUrl(line.provenance.sourceUrl) ? (
+                    <a
+                      href={line.provenance.sourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-1 inline-block text-xs break-all text-primary underline underline-offset-4"
+                    >
+                      {line.provenance.sourceUrl}
+                    </a>
+                  ) : null}
                   <blockquote className="mt-1 rounded bg-muted p-2 font-mono break-words text-foreground">
                     {line.provenance.verbatim}
                   </blockquote>
@@ -225,4 +239,8 @@ function ContactList({ extract }: { extract: SiteExtract }) {
       {phones.length > 0 ? <p>{t('quoteCard.phone', { phones: phones.join(', ') })}</p> : null}
     </section>
   )
+}
+
+function isHttpUrl(value: string): boolean {
+  return /^https?:\/\//i.test(value)
 }

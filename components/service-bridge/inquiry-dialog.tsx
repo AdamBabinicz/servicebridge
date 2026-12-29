@@ -2,6 +2,7 @@
 
 import { useId, useState } from 'react'
 import { CopyButton } from '@/components/service-bridge/copy-button'
+import { selectClassName } from '@/components/service-bridge/field-classes'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Dialog,
@@ -30,12 +31,14 @@ type InquiryDialogProps = {
 /** Mounted only for the selected site, so drafts reset per business. Nothing is sent automatically. */
 export function InquiryDialog({ open, onOpenChange, site, quote, language, privateNote }: InquiryDialogProps) {
   const { t } = useLocale()
-  const ids = { note: useId(), reviewed: useId(), includePrivate: useId() }
+  const ids = { note: useId(), reviewed: useId(), includePrivate: useId(), recipient: useId() }
   const [includePrivateNote, setIncludePrivateNote] = useState(false)
   const [reviewed, setReviewed] = useState(false)
   const [editedBody, setEditedBody] = useState<string | null>(null)
 
-  const contactEmail = site.extract.contacts.emails[0] ?? null
+  const emails = site.extract.contacts.emails
+  const [selectedEmail, setSelectedEmail] = useState<string>(emails[0] ?? '')
+  const contactEmail = emails.includes(selectedEmail) ? selectedEmail : (emails[0] ?? null)
   const draft = buildInquiryDraft({
     language,
     businessName: site.extract.businessName,
@@ -63,6 +66,25 @@ export function InquiryDialog({ open, onOpenChange, site, quote, language, priva
               {t('inquiry.noEmail')}
             </p>
           )}
+          {emails.length > 1 ? (
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor={ids.recipient} className="text-sm font-medium">
+                {t('inquiry.recipient')}
+              </label>
+              <select
+                id={ids.recipient}
+                className={selectClassName}
+                value={contactEmail ?? ''}
+                onChange={(event) => setSelectedEmail(event.target.value)}
+              >
+                {emails.map((email) => (
+                  <option key={email} value={email}>
+                    {email}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
 
           <label htmlFor={ids.includePrivate} className="flex items-center gap-2 text-sm">
             <input

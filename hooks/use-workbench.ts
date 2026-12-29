@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   computeQuotes,
   runServiceNetwork,
@@ -24,6 +24,7 @@ import type { FetchSiteResponse, SiteExtract } from '@/lib/types'
 import { INTL_LOCALES, type Language } from '@/src/i18n/config'
 import { useLocale } from '@/src/i18n/locale-provider'
 import { AppError, message, messageFromError, type Message } from '@/src/i18n/message'
+import { createTranslator, translateMessage } from '@/src/i18n/translate'
 
 export type SourceEntry = {
   id: string
@@ -121,6 +122,10 @@ export function useWorkbench(settings: AiSettings) {
   const [notice, setNotice] = useState<Message | null>(null)
   const sourceCounter = useRef(0)
   const traceCounter = useRef(0)
+  const sourcesRef = useRef<SourceEntry[]>(sources)
+  useEffect(() => {
+    sourcesRef.current = sources
+  }, [sources])
 
   const emit = (event: TraceInput) => {
     traceCounter.current += 1
@@ -241,6 +246,59 @@ export function useWorkbench(settings: AiSettings) {
     await fetchSources(targets)
   }
 
+  const analyzeUrlDirect = async (
+    rawUrl: string,
+  ): Promise<{ ok: true; site: SiteExtract } | { ok: false; reason: string }> => {
+    const url = toAbsoluteUrl(rawUrl)
+    if (!url) {
+      return { ok: false, reason: createTranslator(locale, { plainText: true }).t('errors.invalid_url') }
+    }
+    const existing = sourcesRef.current.find((source) => source.url === url)
+    if (existing?.status === 'ready' && existing.extract) {
+      return { ok: true, site: existing.extract }
+    }
+    const targetId = existing?.id ?? nextSourceId()
+    const targetEntry: SourceEntry = existing
+      ? { ...existing, status: 'loading', error: null }
+      : { id: targetId, label: url, url, html: null, status: 'loading', extract: null, error: null }
+    setSources((previous) =>
+      existing
+        ? previous.map((source) => (source.id === targetId ? targetEntry : source))
+        : [...previous, targetEntry],
+    )
+    emit({ agent: 'site_extractor', status: 'running', message: message('trace.fetching', { label: url }) })
+    try {
+      const extract = await requestSite({ url })
+      setSources((previous) =>
+        previous.map((source) =>
+          source.id === targetId ? { ...source, status: 'ready', extract, error: null } : source,
+        ),
+      )
+      const robotsNote = extract.robots.checked
+        ? message(extract.robots.allowed ? 'trace.robotsAllows' : 'trace.robotsDisallows')
+        : message('trace.pastedNoRobots')
+      emit({
+        agent: 'site_extractor',
+        status: 'done',
+        message: message('trace.siteDone', {
+          name: extract.businessName,
+          count: extract.offers.length,
+          robots: robotsNote,
+        }),
+      })
+      return { ok: true, site: extract }
+    } catch (error) {
+      const reasonMsg = messageFromError(error, 'errors.analysisFailed')
+      setSources((previous) =>
+        previous.map((source) =>
+          source.id === targetId ? { ...source, status: 'error', error: reasonMsg } : source,
+        ),
+      )
+      emit({ agent: 'site_extractor', status: 'error', message: message('trace.siteFailed', { label: url, reason: reasonMsg }) })
+      return { ok: false, reason: translateMessage(createTranslator(locale, { plainText: true }).t, reasonMsg) }
+    }
+  }
+
   const sites = toSiteInputs(sources)
 
   const signature = signatureOf(sites, request, params, matches, language)
@@ -330,6 +388,7 @@ export function useWorkbench(settings: AiSettings) {
     addPaste,
     removeSource,
     analyze,
+    analyzeUrlDirect,
     runNetwork,
     isRunning,
     notice,

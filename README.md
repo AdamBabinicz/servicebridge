@@ -6,7 +6,7 @@ Universal, consent-first Open Agentic Web service broker (MVP Profile 0.3). Turn
 
 ## Architecture & Key Capabilities
 
-- Browser-Executed Multi-Agent Network: Declarative service_broker.hocon compiled via the official Cognizant Neuro SAN browser runtime (public/runtime/), delegating between service_broker_front, site_extractor, quote_calculator, and external peer lingo_bridge, with automatic one-click analysis of pending loaded sources.
+- Dual Browser-Executed Multi-Agent Paths: (1) The workbench button runs a deterministic/BYOK 3-agent TypeScript pipeline (lib/agent-network.ts) with automatic one-click analysis of pending loaded sources; (2) the Agent Chat panel executes the declarative service_broker.network.json (from service_broker.hocon, written in JSON syntax) directly inside the official Cognizant Neuro SAN browser runtime (public/runtime/) with interactive consent.
 - Zero-Key Deterministic Mode + BYOK / Mozilla Otari: Works out of the box with deterministic offer matching and line-item arithmetic (no LLM ever computes totals). Visitors can optionally connect Mozilla Otari (https://api.otari.ai/api/v1, with automatic EU routing to https://eu.api.otari.ai/api/v1 for otk_v1_eu_ keys and pasted token extraction, alibaba/qwen3.8-flash), OpenRouter, or any OpenAI-compatible endpoint directly from the browser.
 - Strict Provenance & Safety: /api/fetch-site enforces SSRF blocking (no loopback/private IPs), robots.txt checking, 10s timeouts, 2 MB response limits, and per-client rate limiting. Extracts HTML tables and 10+ global currencies, attaches deterministic SHA-256 evidence hashes to every quoted line, and exports verifiable quote audit JSON (servicebridge.quote-audit.v1).
 - Bidirectional Open Agentic Web: Other agent sites can call <origin>/service_broker read-only via public/bridge/action-bridge.html and public/bridge/bridge-actions.js (callerOrigins: ["*"]), while outbound calls to Lingo Bridge require per-request approval on a consent card.
@@ -31,7 +31,7 @@ Universal, consent-first Open Agentic Web service broker (MVP Profile 0.3). Turn
 
 ## Data & Key Handling
 
-- In Zero-Key mode, no API key is used and no data is sent to any LLM provider.
+- In Zero-Key mode, no API key is used and no data is sent to any LLM provider. When a public URL has thin static HTML (< 500 visible characters) or JSON-LD offers lacking units, /api/fetch-site may query the external text renderer https://r.jina.ai/ for that public URL after SSRF and robots.txt checks.
 - In BYOK mode, the visitor API key is stored only in browser localStorage and sent directly from the browser to the chosen LLM router along with the visitor prompt and extracted public page offers. ServiceBridge servers never receive your API key.
 - Private customer notes stay strictly in browser memory and are excluded from outbound partner requests and inquiry drafts by default.
 - After testing with your own key, clear the key in AI Model Settings and close the browser tab.
@@ -48,8 +48,8 @@ Universal, consent-first Open Agentic Web service broker (MVP Profile 0.3). Turn
 - Live HTTPS app: https://servicebridge-zeta.vercel.app
 - Open Agentic Web directory PR: https://github.com/cognizant-ai-labs/agentic-web/pull/182
 - Community CLI example: node tools/public-offer-bridge/index.mjs https://miraclecleancolorado.com/pricing/
-- 5 zero-dependency Node unit tests (`ssrf`, `html-extract`, `quote`, `provenance`, `ai-settings`, `i18n`): pnpm test:unit
-- Typecheck, lint, unit tests, build & 13 Playwright E2E tests: pnpm exec tsc --noEmit && pnpm lint && pnpm test:unit && pnpm build && pnpm test:e2e
+- 11 zero-dependency Node unit tests (`ssrf`, `html-extract`, `quote`, `provenance`, `ai-settings`, `i18n`): pnpm test:unit
+- Typecheck, lint, unit tests, build & 16 Playwright E2E tests: pnpm exec tsc --noEmit && pnpm lint && pnpm test:unit && pnpm build && pnpm test:e2e
 - Test directly against production: BASE_URL=https://servicebridge-zeta.vercel.app pnpm test:e2e
 
 ## License

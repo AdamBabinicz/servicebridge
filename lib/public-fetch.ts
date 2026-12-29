@@ -7,11 +7,13 @@ export const USER_AGENT = 'ServiceBridgeBot/0.3 (Open Agentic Web MVP Profile; r
 const MAX_REDIRECTS = 3
 
 export class FetchFailedError extends Error {
+  readonly code: 'timeout' | 'network' | 'too_large' | 'redirect_loop'
   constructor(
     message: string,
-    readonly code: 'timeout' | 'network' | 'too_large' | 'redirect_loop',
+    code: 'timeout' | 'network' | 'too_large' | 'redirect_loop',
   ) {
     super(message)
+    this.code = code
     this.name = 'FetchFailedError'
   }
 }
@@ -27,6 +29,7 @@ type FetchOptions = {
   timeoutMs: number
   maxBytes: number
   accept: string
+  onRedirect?: (nextUrl: URL, fromUrl: URL) => Promise<void>
 }
 
 /**
@@ -44,7 +47,12 @@ export async function fetchPublic(start: URL, options: FetchOptions): Promise<Pu
 
     const location = response.headers.location
     if (response.status >= 300 && response.status < 400 && typeof location === 'string') {
-      current = new URL(location, target)
+      const nextUrl = new URL(location, target)
+      const validatedNext = parsePublicUrl(nextUrl.toString())
+      if (options.onRedirect) {
+        await options.onRedirect(validatedNext, target)
+      }
+      current = validatedNext
       continue
     }
 

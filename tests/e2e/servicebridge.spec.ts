@@ -140,6 +140,7 @@ test('keeps private notes browser-only and enforces ConsentCard before calling L
   const previewText = await consentCard.locator('pre').innerText()
   expect(previewText.length).toBeLessThanOrEqual(140)
   expect(previewText).not.toContain(secretCanary)
+  expect(previewText).toMatch(/Bike|Basic tune-up/i)
 
   await consentCard.getByRole('button', { name: 'Decline' }).click()
   await expect(page.getByText('Consent declined; nothing was sent.')).toBeVisible()
@@ -375,6 +376,8 @@ test('computes deterministic SHA-256 evidence hashes and exports verifiable quot
   expect(audit.reportSha256).toMatch(/^[0-9a-f]{64}$/)
   expect(audit.quotes).toHaveLength(2)
   expect(audit.quotes[0].lines[0].evidenceSha256).toBe(uiHash)
+  expect(audit.quotes[0].lines[0].sourceUrl).toBeTruthy()
+  expect(audit.quotes[0].lines[0].locator.key).toMatch(/^locator\./)
   expect(JSON.stringify(audit)).not.toContain('privateNote')
 })
 
@@ -391,4 +394,138 @@ test('auto-analyses idle loaded sources when running multi-agent network directl
   await expect(rows.nth(0)).toContainText('Harborline Digital Services')
   await page.getByRole('tab', { name: 'Agent Network Trace' }).click()
   await expect(page.getByText('Service Coordinator').first()).toBeVisible()
+})
+
+test('handles mixed currencies without false ranking, avoids pasted: hrefs, and supports multi-email selection', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'EN', exact: true }).click()
+  await page.getByText('Paste raw text or HTML instead').click()
+
+  await page.getByLabel('Label').fill('Polish Vendor')
+  await page.getByLabel('Text or HTML').fill(
+    '<!doctype html><html><head><title>Polish Vendor</title></head><body><p>Email: one@pl.example</p><ul><li>Service pack: 200 PLN per item</li></ul></body></html>',
+  )
+  await page.getByRole('button', { name: 'Add pasted content' }).click()
+
+  await page.getByLabel('Label').fill('Euro Vendor')
+  await page.getByLabel('Text or HTML').fill(
+    '<!doctype html><html><head><title>Euro Vendor</title></head><body><p>sales@eu.example, quotes@eu.example</p><ul><li>Service pack: 100 EUR per item</li></ul></body></html>',
+  )
+  await page.getByRole('button', { name: 'Add pasted content' }).click()
+
+  await page.getByRole('textbox', { name: 'Request' }).fill('Service pack')
+  await page.getByLabel('Primary quantity').fill('1')
+  await page.getByLabel('Second quantity').fill('0')
+  await page.getByRole('button', { name: 'Analyze & Quote (Zero-Key)' }).click()
+
+  await expect(page.getByText(/Quotes use different currencies/i)).toBeVisible()
+  const rows = page.locator('table tbody tr')
+  await expect(rows).toHaveCount(2)
+  await expect(rows.nth(0)).toContainText('Polish Vendor')
+  await expect(rows.nth(1)).toContainText('Euro Vendor')
+  await expect(page.locator('a[href^="pasted:"]')).toHaveCount(0)
+
+  const euroCard = page.locator('article').filter({ hasText: 'Euro Vendor' })
+  await euroCard.getByRole('button', { name: 'Prepare Inquiry' }).click()
+  const dialog = page.getByRole('dialog')
+  const recipient = dialog.getByLabel('Recipient email')
+  await expect(recipient).toBeVisible()
+  await recipient.selectOption('quotes@eu.example')
+  await dialog.locator('input[type="checkbox"]').last().check()
+  await expect(dialog.getByRole('link', { name: 'Open in mail app', exact: true })).toHaveAttribute('href', /^mailto:quotes%40eu\.example/i)
+})
+
+test('window.__serviceBridgeActions returns fresh site extract and updated request state', async ({ page }) => {
+  await page.route('**/api/fetch-site', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        ok: true,
+        site: {
+          sourceUrl: 'https://mock-vendor.example/',
+          businessName: 'Mock Vendor Co',
+          title: 'Mock Vendor Co',
+          description: '',
+          fetchedAt: '2026-12-29T00:00:00Z',
+          robots: { checked: true, allowed: true, note: { key: 'robots.allowed' } },
+          contacts: { emails: ['hi@mock-vendor.example'], phones: [], links: [] },
+          offers: [
+            {
+              id: 'O1',
+              name: 'Mock audit',
+              price: 120,
+              currency: 'USD',
+              unit: 'item',
+              provenance: {
+                sourceUrl: 'https://mock-vendor.example/pricing',
+                locator: { key: 'locator.textLine', params: { line: 2 } },
+                verbatim: 'Mock audit: $120 per item',
+              },
+            },
+          ],
+          excerpts: [],
+          warnings: [],
+        },
+      }),
+    })
+  })
+
+  await page.goto('/')
+  await page.getByRole('button', { name: 'EN', exact: true }).click()
+
+  const analyzeRes = await page.evaluate(async () => {
+    const win = window as unknown as {
+      __serviceBridgeActions?: {
+        analyzeUrl: (u: string) => Promise<{ ok: boolean; site?: { businessName: string } }>
+      }
+    }
+    return win.__serviceBridgeActions?.analyzeUrl('https://mock-vendor.example/pricing')
+  })
+  expect(analyzeRes?.ok).toBe(true)
+  expect(analyzeRes?.site?.businessName).toBe('Mock Vendor Co')
+
+  const updateRes = await page.evaluate(() => {
+    const win = window as unknown as {
+      __serviceBridgeActions?: {
+        updateRequest: (a: { request?: string; primaryQuantity?: number }) => {
+          ok: boolean
+          request: string
+          params: { primary: { quantity: number } }
+        }
+      }
+    }
+    return win.__serviceBridgeActions?.updateRequest({ request: 'Mock audit', primaryQuantity: 3 })
+  })
+  expect(updateRes?.ok).toBe(true)
+  expect(updateRes?.request).toBe('Mock audit')
+  expect(updateRes?.params.primary.quantity).toBe(3)
+
+  const rows = page.locator('table tbody tr')
+  await expect(rows).toHaveCount(1)
+  await expect(rows.nth(0)).toContainText('Mock Vendor Co')
+  await expect(rows.nth(0)).toContainText('360')
+
+  await page.getByText('Provenance & Grounding').first().click()
+  await expect(page.locator('article details a[href="https://mock-vendor.example/pricing"]')).toBeVisible()
+})
+
+test('AgentChatPanel reflects loaded sites in zero-key mode without external LLM calls', async ({ page }) => {
+  const externalLlmHits: string[] = []
+  page.on('request', (req) => {
+    if (/otari\.ai|openrouter\.ai|openai\.com/i.test(req.url())) {
+      externalLlmHits.push(req.url())
+    }
+  })
+
+  await page.goto('/')
+  await page.getByRole('button', { name: 'EN', exact: true }).click()
+  await page.getByLabel('Load example').selectOption('global-vendor-comparison')
+  await page.getByRole('button', { name: 'Analyze & Quote (Zero-Key)' }).click()
+  await expect(page.locator('table tbody tr')).toHaveCount(2)
+
+  await page.locator('[data-agent-check="input"]').fill('What is loaded?')
+  await page.locator('[data-agent-check="send"]').click()
+  await expect(page.getByText(/Loaded sites:\s*2/)).toBeVisible()
+  expect(externalLlmHits).toEqual([])
 })

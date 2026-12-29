@@ -8,7 +8,7 @@ import { QuoteCard } from '@/components/service-bridge/quote-card'
 import type { Workbench } from '@/hooks/use-workbench'
 import { buildQuoteAuditReport } from '@/lib/provenance'
 import type { SiteInput } from '@/lib/agent-network'
-import { formatMoney, requestLineLabel, type QuoteParams, type SiteQuote } from '@/lib/quote'
+import { formatMoney, hasMixedCurrencies, requestLineLabel, singleComparableCurrency, type QuoteParams, type SiteQuote } from '@/lib/quote'
 import { useLocale } from '@/src/i18n/locale-provider'
 
 const NO_VALUE = '—'
@@ -22,9 +22,15 @@ export function QuotesTab({ workbench }: { workbench: Workbench }) {
   }
 
   const quoteBySite = new Map(workbench.quotes.map((quote) => [quote.siteKey, quote]))
-  const ranked = [...workbench.sites].sort(
-    (a, b) => primaryTotal(quoteBySite.get(a.siteKey)) - primaryTotal(quoteBySite.get(b.siteKey)),
-  )
+  const comparableCurrency = singleComparableCurrency(workbench.quotes)
+  const mixedCurrencies = hasMixedCurrencies(workbench.quotes)
+  const ranked = comparableCurrency
+    ? [...workbench.sites].sort(
+        (a, b) =>
+          currencyTotal(quoteBySite.get(a.siteKey), comparableCurrency) -
+          currencyTotal(quoteBySite.get(b.siteKey), comparableCurrency),
+      )
+    : [...workbench.sites]
   const inquirySite = ranked.find((site) => site.siteKey === inquirySiteKey) ?? null
   const inquiryQuote = inquirySite ? quoteBySite.get(inquirySite.siteKey) : undefined
   const auditJson = JSON.stringify(
@@ -50,6 +56,11 @@ export function QuotesTab({ workbench }: { workbench: Workbench }) {
       {workbench.lineIds.length === 0 ? (
         <p role="status" className="rounded-md bg-accent p-3 text-sm text-accent-foreground">
           {t('errors.needQuantity')}
+        </p>
+      ) : null}
+      {mixedCurrencies ? (
+        <p role="status" className="rounded-md bg-accent p-3 text-sm text-accent-foreground">
+          {t('quotes.mixedCurrencies')}
         </p>
       ) : null}
       <ComparisonTable sites={ranked} quoteBySite={quoteBySite} params={workbench.params} />
@@ -132,7 +143,7 @@ function ComparisonTable({
   )
 }
 
-function primaryTotal(quote: SiteQuote | undefined): number {
-  const amounts = Object.values(quote?.totals ?? {})
-  return amounts.length > 0 ? amounts[0] : Number.POSITIVE_INFINITY
+function currencyTotal(quote: SiteQuote | undefined, currency: string): number {
+  const value = quote?.totals[currency]
+  return typeof value === 'number' ? value : Number.POSITIVE_INFINITY
 }

@@ -74,8 +74,13 @@ const LINE_POSITION_KEYS: Record<LineId, TranslationKey> = {
   secondary: 'quote.secondary',
 }
 
-const TOKEN_MIN_LENGTH = 4
+const TOKEN_MIN_LENGTH = 3
+const STEM_MIN_LENGTH = 4
 const STEM_LENGTH = 5
+const STOPWORDS = new Set([
+  'the', 'and', 'for', 'per', 'with', 'from', 'not', 'but', 'are', 'you', 'our', 'all', 'one', 'two',
+  'dla', 'oraz', 'lub', 'nie', 'bez', 'czy', 'pod', 'nad', 'przy', 'jak', 'jest', 'są', 'sa', 'tej', 'ten',
+])
 
 export function offerKeyOf(siteKey: string, offerId: string): string {
   return `${siteKey}/${offerId}`
@@ -123,13 +128,16 @@ function words(text: string): string[] {
     .replace(/\p{M}/gu, '')
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
-    .filter((word) => word.length >= TOKEN_MIN_LENGTH)
+    .filter((word) => word.length >= TOKEN_MIN_LENGTH && !STOPWORDS.has(word))
 }
 
-/** Counts offer-name words that share a stem with the request, so inflected forms still match. */
+/** Counts offer-name words matching the request: exact match for 3-char tokens (so "car" never matches "carpet"), stem match for 4+. */
 export function relevance(requestText: string, offerName: string): number {
   const requestWords = words(requestText)
   return words(offerName).filter((word) => {
+    if (word.length < STEM_MIN_LENGTH) {
+      return requestWords.includes(word)
+    }
     const stem = word.slice(0, STEM_LENGTH)
     return requestWords.some((requestWord) => requestWord.startsWith(stem))
   }).length
@@ -236,4 +244,26 @@ export function formatMoney(amount: number, currency: string, language: Language
 
 function roundMoney(value: number): number {
   return Math.round(value * 100) / 100
+}
+
+/** Returns the shared currency code when all priced quotes use the exact same single currency; otherwise null. */
+export function singleComparableCurrency(quotes: SiteQuote[]): string | null {
+  const currencies = new Set<string>()
+  for (const quote of quotes) {
+    for (const currency of Object.keys(quote.totals)) {
+      currencies.add(currency)
+    }
+  }
+  if (currencies.size !== 1) return null
+  return [...currencies][0] ?? null
+}
+
+export function hasMixedCurrencies(quotes: SiteQuote[]): boolean {
+  const currencies = new Set<string>()
+  for (const quote of quotes) {
+    for (const currency of Object.keys(quote.totals)) {
+      currencies.add(currency)
+    }
+  }
+  return currencies.size > 1
 }

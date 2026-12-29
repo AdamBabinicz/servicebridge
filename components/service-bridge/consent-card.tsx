@@ -2,9 +2,7 @@
 
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/src/i18n/locale-provider'
-import { buildLocalizationPrompt } from '@/lib/runtime-peer'
-
-const REQUEST_PREVIEW_CHARS = 140
+import { buildLocalizationPrompt, PARTNER_REQUEST_PREVIEW_LIMIT } from '@/lib/runtime-peer'
 
 type ConsentCardProps = {
   peer: { label: string; origin: string; purpose: string }
@@ -17,7 +15,7 @@ type ConsentCardProps = {
 export function ConsentCard({ peer, summary, targetLanguage, onAllow, onDecline }: ConsentCardProps) {
   const { t } = useLocale()
   const outgoing = buildLocalizationPrompt(summary, targetLanguage)
-  const preview = outgoing.slice(0, REQUEST_PREVIEW_CHARS)
+  const preview = outgoing.slice(0, PARTNER_REQUEST_PREVIEW_LIMIT)
 
   return (
     <div
@@ -31,7 +29,7 @@ export function ConsentCard({ peer, summary, targetLanguage, onAllow, onDecline 
       </p>
       <p>{t('consent.purpose', { purpose: peer.purpose })}</p>
       <div className="flex flex-col gap-1">
-        <p className="text-xs text-muted-foreground">{t('consent.preview', { count: REQUEST_PREVIEW_CHARS })}</p>
+        <p className="text-xs text-muted-foreground">{t('consent.preview', { count: PARTNER_REQUEST_PREVIEW_LIMIT })}</p>
         <pre className="overflow-x-auto rounded bg-background p-2 font-mono text-xs whitespace-pre-wrap break-all">
           {preview}
         </pre>

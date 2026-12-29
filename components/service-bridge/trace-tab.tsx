@@ -50,6 +50,7 @@ export function TraceTab({ workbench }: { workbench: Workbench }) {
         summary: workbench.brief.summary,
         targetLanguage: workbench.language === 'en' ? 'pl' : 'en',
         settings: workbench.aiSettings,
+        onConsent: async () => 'allow',
       })
       if (outcome.ok) {
         setLocalized({ label: outcome.brand, text: outcome.text })

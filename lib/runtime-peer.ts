@@ -58,9 +58,11 @@ export type PartnerLocalizationOutcome =
   | { ok: true; text: string; brand: string }
   | { ok: false; kind: 'needsKey' | 'error'; reason: string; brand?: string }
 
+export const PARTNER_REQUEST_PREVIEW_LIMIT = 140
+
 export function buildLocalizationPrompt(summary: string, targetLanguage: 'en' | 'pl'): string {
   const targetName = targetLanguage === 'pl' ? 'Polish' : 'English'
-  return 'Translate and localize this service quote brief into natural ' + targetName + '. Keep all prices, units, and offer names exact. Do not add contact info:\n\n' + summary
+  return `Localize to ${targetName} (exact prices/units, no contacts):\n${summary.trim()}`
 }
 
 export async function localizeWithRuntimePartner({
@@ -68,11 +70,13 @@ export async function localizeWithRuntimePartner({
   summary,
   targetLanguage,
   settings,
+  onConsent,
 }: {
   partnerUrl: string
   summary: string
   targetLanguage: 'en' | 'pl'
   settings: AiSettings
+  onConsent?: (info: unknown) => Promise<'allow' | 'decline'>
 }): Promise<PartnerLocalizationOutcome> {
   const originUrl = window.location.origin
   const runtimeUrl = originUrl + '/runtime/index.js'
@@ -86,7 +90,7 @@ export async function localizeWithRuntimePartner({
     routerOverride: byok ? normalized.baseUrl : '',
     modelOverride: byok ? normalized.model : '',
   })
-  engine.onConsent = async () => 'allow'
+  engine.onConsent = onConsent ?? (async () => 'decline')
   await engine.loadTop()
   const session = await engine.resolveRemote(partnerUrl, [], null)
   const brand = session.brand || 'Lingo Bridge Assistant'

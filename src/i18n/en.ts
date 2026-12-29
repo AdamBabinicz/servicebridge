@@ -81,6 +81,7 @@ export const en = {
   'quotes.colLines': 'Matched lines',
   'quotes.colMissing': 'Not offered',
   'quotes.none': 'None',
+  'quotes.mixedCurrencies': 'Quotes use different currencies, so no exchange rate or cross-currency ranking was applied. Original order is preserved.',
   'quotes.copyAudit': 'Copy audit JSON',
   'quotes.downloadAudit': 'Download audit JSON',
 
@@ -127,6 +128,7 @@ export const en = {
   'inquiry.title': 'Prepare inquiry for {business}',
   'inquiry.description':
     'Review the draft and confirm it before anything leaves this browser. ServiceBridge never sends it for you.',
+  'inquiry.recipient': 'Recipient email',
   'inquiry.noEmail':
     "No email address was found on this page. Copy the draft and use the business's contact form.",
   'inquiry.includePrivate': 'Include my private context in the draft',
