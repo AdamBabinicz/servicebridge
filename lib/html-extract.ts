@@ -370,6 +370,7 @@ function collectTextOffers(
 
   lines.forEach((line, index) => {
     if (offers.length >= MAX_TEXT_OFFERS) return
+    if (NON_OFFER_LINE.test(line)) return
     const match = matchPrice(line)
     if (!match) return
 
@@ -406,11 +407,16 @@ function textUnit(lines: string[], index: number): OfferUnit {
 }
 
 const EMPTY_OFFER_PREFIX = /^(?:(?:cena|ceny|price|prices|rate|rates|fee|fees|cost|tarif|preis)\s*:?\s*)?(?:od|ab|desde|from|starting\s+at|min\.?)?$/i
+const NON_OFFER_LINE = /(?:\bzadat(?:ek|ku|kiem|kow\w*)\b|\bzaliczk[a\u0105\u0119i]\b|\bkaucj[a\u0105\u0119i]\b|\bwymaga\s+wp\u0142at|\bop\u0142at[ay]\s+rezerwacyjn|\bdeposit\b|\bdown\s*payment\b|\bsecurity\s+deposit\b|\bcancellation\s+fee\b|\bno-?show\s+fee\b)/i
 
 /** Text before the price on the same line, else a preceding plain label, else the whole line. */
 function offerNameFor(lines: string[], index: number, priceStart: number): string {
   const line = lines[index]
-  const before = line.slice(0, priceStart).replace(/[\s|:–—\-·•]+$/u, '').trim()
+  const before = line
+    .slice(0, priceStart)
+    .replace(/\s+\d+(?:[.,]\d{1,2})?\s*[-\u2013\u2014]\s*$/, '')
+    .replace(/[\s|:\u2013\u2014\-\u00b7\u2022(\[{]+$/u, '')
+    .trim()
   if (before.length >= 2 && !EMPTY_OFFER_PREFIX.test(before)) return before.slice(0, 160)
   for (let prev = index - 1; prev >= Math.max(0, index - HEADER_LOOKBACK); prev--) {
     const candidate = lines[prev]
@@ -453,15 +459,14 @@ export function mergeRenderedText(site: SiteExtract, markdown: string): SiteExtr
         : undefined
     return match ? { ...toOfferDraft(offer), unit: match.unit, provenance: match.provenance } : toOfferDraft(offer)
   })
-  const structuredPriceKeys = new Set(
-    enriched
-      .filter((offer) => offer.provenance.locator.key === 'locator.jsonLd')
-      .map((offer) => `${offer.price}|${offer.currency}|${offer.unit}`),
-  )
+  const structuredOffers = enriched.filter((offer) => offer.provenance.locator.key === 'locator.jsonLd')
+  const structuredPriceKeys = new Set(structuredOffers.map((offer) => `${offer.price}|${offer.currency}|${offer.unit}`))
+  const structuredPriceCurrencies = new Set(structuredOffers.map((offer) => `${offer.price}|${offer.currency}`))
   const unmatched = renderedOffers.filter(
     (rendered) =>
       !site.offers.some((offer) => isSameOffer(rendered, offer)) &&
-      !structuredPriceKeys.has(`${rendered.price}|${rendered.currency}|${rendered.unit}`),
+      !structuredPriceKeys.has(`${rendered.price}|${rendered.currency}|${rendered.unit}`) &&
+      !(rendered.unit === 'unspecified' && structuredPriceCurrencies.has(`${rendered.price}|${rendered.currency}`)),
   )
 
   const offers = dedupeOffers([...enriched, ...unmatched])
@@ -497,7 +502,7 @@ function plainMarkdownLine(raw: string): string {
       .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
       .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
       .replace(/^\s*#{1,6}\s+/, '')
-      .replace(/^\s*[-*+]\s+/, '')
+      .replace(/^\s*(?:[-*+\u2022\u00b7\u2013\u25aa\u25e6\u25b8]|\d+[.)])\s+/, '')
       .replace(/[*_`]+/g, '')
       .replace(/\|/g, ' | '),
   ).replace(/^\|\s*|\s*\|$/g, '')

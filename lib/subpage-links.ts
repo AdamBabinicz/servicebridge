@@ -28,6 +28,8 @@ const MAX_ANCHORS = 400
 const ANCHOR_PATTERN = /<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi
 const HREF_PATTERN = /\bhref\s*=\s*["']([^"']*)["']/i
 const NON_PAGE_EXTENSION = /\.(pdf|jpe?g|png|gif|webp|svg|ico|zip|docx?|xlsx?|csv|css|js|json|xml|mp3|mp4)$/i
+const LOC_PATTERN = /<loc\b[^>]*>([\s\S]*?)<\/loc\s*>/gi
+const LOCALE_PREFIX = /^\/([a-z]{2})(?:\/|$)/i
 
 /** Selects same-origin links from the landing page that most likely lead to prices, services, or contact details. */
 export function selectSubpageUrls(html: string, pageUrl: URL, limit = MAX_SUBPAGES): URL[] {
@@ -87,4 +89,29 @@ function safeDecode(value: string): string {
   } catch {
     return value
   }
+}
+
+/** Selects same-origin pricing, service, or contact URLs from a sitemap.xml document, preferring the landing page's locale. */
+export function selectSitemapUrls(xml: string, pageUrl: URL, limit = MAX_SUBPAGES): URL[] {
+  const candidates = new Map<string, { url: URL; score: number; sameLocale: boolean }>()
+  const pageLocale = localeOf(pageUrl.pathname)
+  for (const match of [...xml.matchAll(LOC_PATTERN)].slice(0, MAX_ANCHORS)) {
+    const raw = cleanText(decodeEntities(match[1]))
+    const url = raw ? resolveSamePage(raw, pageUrl) : null
+    if (!url) continue
+    const score = keywordScore(safeDecode(url.pathname))
+    if (score === 0) continue
+    const sameLocale = localeOf(url.pathname) === pageLocale
+    const key = url.toString()
+    const existing = candidates.get(key)
+    if (!existing || score > existing.score) candidates.set(key, { url, score, sameLocale })
+  }
+  return [...candidates.values()]
+    .sort((a, b) => Number(b.sameLocale) - Number(a.sameLocale) || b.score - a.score || a.url.pathname.length - b.url.pathname.length)
+    .slice(0, limit)
+    .map((candidate) => candidate.url)
+}
+
+function localeOf(pathname: string): string {
+  return pathname.match(LOCALE_PREFIX)?.[1]?.toLowerCase() ?? ''
 }

@@ -5,7 +5,7 @@ import { fetchRenderedText } from '@/lib/rendered-fallback'
 import { checkRobots } from '@/lib/robots'
 import { consumeRateLimit } from '@/lib/rate-limit'
 import { normalizeHostname, parsePublicUrl, UnsafeTargetError } from '@/lib/ssrf'
-import { selectSubpageUrls } from '@/lib/subpage-links'
+import { selectSitemapUrls, selectSubpageUrls } from '@/lib/subpage-links'
 import type { FetchSiteResponse, RobotsDecision, SiteExtract } from '@/lib/types'
 import { message } from '@/src/i18n/message'
 
@@ -17,6 +17,10 @@ const MAX_PAGE_BYTES = 2 * 1024 * 1024
 const PAGE_TIMEOUT_MS = 10_000
 const PAGE_ACCEPT = 'text/html,application/xhtml+xml;q=0.9,text/plain;q=0.5'
 const EXTRACTABLE_TYPE = /text\/html|application\/xhtml\+xml|text\/plain/i
+const SITEMAP_TIMEOUT_MS = 4_000
+const SITEMAP_MAX_BYTES = 512 * 1024
+const MAX_SITEMAP_SUBPAGES = 2
+const SITEMAP_ACCEPT = 'application/xml,text/xml;q=0.9,text/plain;q=0.5'
 
 type ParsedRequest = { kind: 'url'; url: string } | { kind: 'html'; html: string; label: string }
 
@@ -105,7 +109,9 @@ async function analyseUrl(rawUrl: string): Promise<Response> {
       fetchedAt: new Date().toISOString(),
     })
     const landing = needsRenderedFallback(html) ? await withRenderedText(extracted, page.finalUrl) : extracted
-    const subpages = await fetchSubpages(selectSubpageUrls(html, page.finalUrl))
+    const htmlSubpages = selectSubpageUrls(html, page.finalUrl)
+    const discovered = htmlSubpages.length > 0 ? htmlSubpages : await discoverSitemapSubpages(page.finalUrl)
+    const subpages = await fetchSubpages(discovered, htmlSubpages.length === 0)
     const site = mergeSiteExtracts(landing, subpages)
     return NextResponse.json({ ok: true, site } satisfies FetchSiteResponse)
   } catch (error) {
@@ -122,12 +128,30 @@ async function withRenderedText(site: SiteExtract, target: URL): Promise<SiteExt
 }
 
 /** Subpages are best effort: a refusal, failure, or non-HTML response skips that page without failing the analysis. */
-async function fetchSubpages(urls: URL[]): Promise<SiteExtract[]> {
-  const pages = await Promise.all(urls.map(loadSubpage))
+async function discoverSitemapSubpages(pageUrl: URL): Promise<URL[]> {
+  try {
+    const sitemapUrl = new URL('/sitemap.xml', pageUrl.origin)
+    const robots = await checkRobots(sitemapUrl)
+    if (!robots.allowed) return []
+    const response = await fetchPublic(sitemapUrl, {
+      timeoutMs: SITEMAP_TIMEOUT_MS,
+      maxBytes: SITEMAP_MAX_BYTES,
+      accept: SITEMAP_ACCEPT,
+    })
+    if (response.status >= 400 || response.finalUrl.origin !== pageUrl.origin) return []
+    const xml = decodeBody(response.body, readContentType(response) || 'application/xml')
+    return selectSitemapUrls(xml, pageUrl, MAX_SITEMAP_SUBPAGES)
+  } catch {
+    return []
+  }
+}
+
+async function fetchSubpages(urls: URL[], allowRenderedOnTop = false): Promise<SiteExtract[]> {
+  const pages = await Promise.all(urls.map((url, index) => loadSubpage(url, allowRenderedOnTop && index === 0)))
   return pages.filter((site): site is SiteExtract => site !== null)
 }
 
-async function loadSubpage(url: URL): Promise<SiteExtract | null> {
+async function loadSubpage(url: URL, allowRenderedFallback = false): Promise<SiteExtract | null> {
   try {
     const robots = await checkRobots(url)
     if (!robots.allowed) return null
@@ -141,12 +165,14 @@ async function loadSubpage(url: URL): Promise<SiteExtract | null> {
     if (page.status >= 400 || page.finalUrl.origin !== url.origin) return null
     if (!contentType || !EXTRACTABLE_TYPE.test(contentType)) return null
 
-    return extractSiteFromHtml({
-      html: decodeBody(page.body, contentType),
+    const html = decodeBody(page.body, contentType)
+    const extracted = extractSiteFromHtml({
+      html,
       sourceUrl: page.finalUrl.toString(),
       robots,
       fetchedAt: new Date().toISOString(),
     })
+    return allowRenderedFallback && needsRenderedFallback(html) ? await withRenderedText(extracted, page.finalUrl) : extracted
   } catch {
     return null
   }

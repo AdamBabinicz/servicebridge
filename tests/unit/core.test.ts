@@ -8,7 +8,7 @@ import { normalizeApiKey, normalizeOtariEndpoint } from '@/lib/ai-settings'
 import { buildQuoteAuditReport, lineEvidenceHash, sha256Hex } from '@/lib/provenance'
 import { PARTNER_REQUEST_PREVIEW_LIMIT, buildLocalizationPrompt } from '@/lib/runtime-peer'
 import { isPathAllowed } from '@/lib/robots'
-import { selectSubpageUrls } from '@/lib/subpage-links'
+import { selectSitemapUrls, selectSubpageUrls } from '@/lib/subpage-links'
 import { createTranslator, preventPolishOrphans } from '@/src/i18n/translate'
 import { en } from '@/src/i18n/en'
 import { pl } from '@/src/i18n/pl'
@@ -318,6 +318,62 @@ test('UNIT_CODES maps E48 to item and mergeRenderedText suppresses duplicate JSO
     [
       ['Inflatable castles and slides', 800, 'PLN', 'item', 'locator.jsonLd'],
       ['Kids animations', 350, 'PLN', 'hour', 'locator.renderedLine'],
+    ],
+  )
+})
+
+test('selectSitemapUrls prefers same-locale pricing and service pages from sitemap.xml', () => {
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+    <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+      <url><loc>https://spa.example/</loc></url>
+      <url><loc>https://spa.example/en/pricing</loc></url>
+      <url><loc>https://spa.example/cennik</loc></url>
+      <url><loc>https://spa.example/oferta</loc></url>
+      <url><loc>https://spa.example/galeria</loc></url>
+    </urlset>`
+  assert.deepEqual(
+    selectSitemapUrls(xml, new URL('https://spa.example/'), 2).map((u) => u.pathname),
+    ['/cennik', '/oferta'],
+  )
+  assert.deepEqual(
+    selectSitemapUrls(xml, new URL('https://spa.example/en'), 1).map((u) => u.pathname),
+    ['/en/pricing'],
+  )
+})
+
+test('mergeRenderedText cleans markdown bullets, brackets, price ranges, drops deposits and unitless JSON-LD duplicates', () => {
+  const ld = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Offer',
+        name: 'Party tent',
+        priceSpecification: { '@type': 'UnitPriceSpecification', minPrice: 600, priceCurrency: 'PLN', unitCode: 'E48' },
+      },
+    ],
+  })
+  const staticSite = extractSiteFromHtml({
+    html: `<html><head><script type="application/ld+json">${ld}</script></head><body><p>SPA</p></body></html>`,
+    sourceUrl: 'https://spa.example/cennik',
+    robots: { checked: true, allowed: true, note: { key: 'robots.allowed' } },
+    fetchedAt: '2026-12-29T00:00:00Z',
+  })
+  const markdown = [
+    '## Cennik Indywidualny',
+    'od 600 z\u0142',
+    '\u2022 Extra chocolate 2,5 kg (150 z\u0142)',
+    '\u2022 Tablecloth (50 z\u0142)',
+    '\u2022 Snacks 3,5 - 5 PLN/100 g',
+    '\u2022 Rezerwacja wymaga wp\u0142aty 200 z\u0142 zadatku',
+  ].join('\n')
+  const merged = mergeRenderedText(staticSite, markdown)
+  assert.deepEqual(
+    merged.offers.map((o) => [o.name, o.price, o.currency]),
+    [
+      ['Party tent', 600, 'PLN'],
+      ['Extra chocolate 2,5 kg', 150, 'PLN'],
+      ['Tablecloth', 50, 'PLN'],
+      ['Snacks', 5, 'PLN'],
     ],
   )
 })
