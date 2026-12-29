@@ -350,6 +350,11 @@ test('mergeRenderedText cleans markdown bullets, brackets, price ranges, drops d
         name: 'Party tent',
         priceSpecification: { '@type': 'UnitPriceSpecification', minPrice: 600, priceCurrency: 'PLN', unitCode: 'E48' },
       },
+      {
+        '@type': 'Offer',
+        name: 'Cotton candy',
+        priceSpecification: { '@type': 'UnitPriceSpecification', minPrice: 120, priceCurrency: 'PLN', unitCode: 'HUR' },
+      },
     ],
   })
   const staticSite = extractSiteFromHtml({
@@ -361,9 +366,13 @@ test('mergeRenderedText cleans markdown bullets, brackets, price ranges, drops d
   const markdown = [
     '## Cennik Indywidualny',
     'od 600 z\u0142',
+    'Cena za sztuk\u0119',
+    'od 120 z\u0142',
+    '## Extra',
     '\u2022 Extra chocolate 2,5 kg (150 z\u0142)',
     '\u2022 Tablecloth (50 z\u0142)',
-    '\u2022 Snacks 3,5 - 5 PLN/100 g',
+    '\u2022 Cena za przek\u0105ski 3,5 - 5 PLN/100 g',
+    '\u2022 Extra service: 120 z\u0142 / szt.',
     '\u2022 Rezerwacja wymaga wp\u0142aty 200 z\u0142 zadatku',
   ].join('\n')
   const merged = mergeRenderedText(staticSite, markdown)
@@ -371,9 +380,11 @@ test('mergeRenderedText cleans markdown bullets, brackets, price ranges, drops d
     merged.offers.map((o) => [o.name, o.price, o.currency]),
     [
       ['Party tent', 600, 'PLN'],
+      ['Cotton candy', 120, 'PLN'],
       ['Extra chocolate 2,5 kg', 150, 'PLN'],
       ['Tablecloth', 50, 'PLN'],
-      ['Snacks', 5, 'PLN'],
+      ['Cena za przek\u0105ski', 5, 'PLN'],
+      ['Extra service', 120, 'PLN'],
     ],
   )
 })

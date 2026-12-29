@@ -462,12 +462,13 @@ export function mergeRenderedText(site: SiteExtract, markdown: string): SiteExtr
   const structuredOffers = enriched.filter((offer) => offer.provenance.locator.key === 'locator.jsonLd')
   const structuredPriceKeys = new Set(structuredOffers.map((offer) => `${offer.price}|${offer.currency}|${offer.unit}`))
   const structuredPriceCurrencies = new Set(structuredOffers.map((offer) => `${offer.price}|${offer.currency}`))
-  const unmatched = renderedOffers.filter(
-    (rendered) =>
-      !site.offers.some((offer) => isSameOffer(rendered, offer)) &&
-      !structuredPriceKeys.has(`${rendered.price}|${rendered.currency}|${rendered.unit}`) &&
-      !(rendered.unit === 'unspecified' && structuredPriceCurrencies.has(`${rendered.price}|${rendered.currency}`)),
-  )
+  const unmatched = renderedOffers.filter((rendered) => {
+    if (site.offers.some((offer) => isSameOffer(rendered, offer))) return false
+    if (structuredPriceKeys.has(`${rendered.price}|${rendered.currency}|${rendered.unit}`)) return false
+    const hasOwnUnit = inferUnit(rendered.provenance.verbatim) !== 'unspecified'
+    if (!hasOwnUnit && structuredPriceCurrencies.has(`${rendered.price}|${rendered.currency}`)) return false
+    return true
+  })
 
   const offers = dedupeOffers([...enriched, ...unmatched])
     .slice(0, MAX_MERGED_OFFERS)
@@ -488,8 +489,12 @@ function markdownToLines(markdown: string): string[] {
   for (const raw of markdown.split('\n')) {
     const line = plainMarkdownLine(raw)
     if (/^\s*#{1,6}\s/.test(raw)) heading = line
-    const label = matchPrice(line) ? PRICE_LABEL.exec(line) : null
-    const normalized = label && heading ? `${heading} | ${line.slice(label[0].length)}` : line
+    const priceMatch = matchPrice(line)
+    const label = priceMatch ? PRICE_LABEL.exec(line) : null
+    const normalized =
+      label && priceMatch && label[0].length === priceMatch.index && heading
+        ? `${heading} | ${line.slice(label[0].length)}`
+        : line
     if (normalized.length < 2 || /^[-:| ]+$/.test(normalized) || lines[lines.length - 1] === normalized) continue
     lines.push(normalized)
   }

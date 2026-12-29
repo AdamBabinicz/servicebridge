@@ -56,10 +56,12 @@ export function extractOffersFromHtml(html, sourceUrl = '') {
   const suffixRe = /(\d{1,3}(?:[\s\u00a0.,]\d{3})*(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s*((?:zł|pln|eur|usd|gbp|chf|cad|aud|jpy|sek|nok|dkk|czk)(?![a-zA-Z\p{L}])|[€$£¥])/iu;
   const prefixRe = /(?:\b(us\$|ca\$|au\$|a\$|(?:usd|eur|pln|gbp|chf|cad|aud|jpy|sek|nok|dkk|czk)\b)|([\$€£¥]))\s*(\d{1,3}(?:[\s\u00a0.,]\d{3})*(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)/i;
   const emptyPrefix = /^(?:(?:cena|ceny|price|prices|rate|rates|fee|fees|cost|tarif|preis)\s*:?\s*)?(?:od|ab|desde|from|starting\s+at|min\.?)?$/i;
+  const nonOfferRe = /(?:\bzadat(?:ek|ku|kiem|kow\w*)\b|\bzaliczk[a\u0105\u0119i]\b|\bkaucj[a\u0105\u0119i]\b|\bwymaga\s+wp\u0142at|\bop\u0142at[ay]\s+rezerwacyjn|\bdeposit\b|\bdown\s*payment\b|\bsecurity\s+deposit\b|\bcancellation\s+fee\b|\bno-?show\s+fee\b)/i;
   const offers = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (line.length > 180) continue;
+    if (nonOfferRe.test(line)) continue;
     const ms = suffixRe.exec(line);
     const mp = prefixRe.exec(line);
     const usePrefix = mp && (!ms || mp.index < ms.index);
@@ -70,7 +72,7 @@ export function extractOffersFromHtml(html, sourceUrl = '') {
     const price = parseAmount(amountRaw);
     if (price === null) continue;
     const currency = normCur(curRaw);
-    let name = line.slice(0, matchIdx).replace(/[\s|:\u2013\u2014\-·•]+$/u, '').trim();
+    let name = line.slice(0, matchIdx).replace(/\s+\d+(?:[.,]\d{1,2})?\s*[-\u2013\u2014]\s*$/, '').replace(/[\s|:\u2013\u2014\-\u00b7\u2022(\[{]+$/u, '').trim();
     if (name.length < 2 || emptyPrefix.test(name)) {
       const prev = lines[i - 1] && lines[i - 1].length <= 80 && !suffixRe.test(lines[i - 1]) && !prefixRe.test(lines[i - 1]) ? lines[i - 1] : '';
       name = prev || line;
